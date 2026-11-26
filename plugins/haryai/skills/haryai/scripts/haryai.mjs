@@ -1,0 +1,305 @@
+#!/usr/bin/env node
+// HaryAI from an agent: list the models on sale, quote a job, make images and
+// videos. Node 18 or later, no dependencies.
+//
+//   node haryai.mjs models [--kind image|video|chat] [--json]
+//   node haryai.mjs quote image --model <id> [--size 2K] [--n 1] [--refs 0]
+//   node haryai.mjs quote video --model <id> --seconds 5 --resolution 720p
+//   node haryai.mjs quote chat  --model <id> --input-tokens 100000 --output-tokens 20000
+//   node haryai.mjs image --model <id> --prompt "..." [--size 2K] [--aspect 16:9] [--n 1] [--ref img]... [--out file.png]
+//   node haryai.mjs video --model <id> --prompt "..." [--seconds 5] [--resolution 720p] [--ratio 16:9]
+//                         [--audio] [--first img] [--last img] [--ref img]... [--out dir]
+//   node haryai.mjs video --task <id> [--out dir]          resume a submitted video
+//
+// Every model, its price and what it's best for come from the catalog at run
+// time (HARYAI_CATALOG_URL, default https://haryai.com/models.json); nothing
+// here names a model. --dry-run prints the quote and the request and sends
+// nothing. HARYAI_BASE_URL points the calls somewhere else (a local mock while
+// developing). The key is HARYAI_KEY.
+
+import { createWriteStream } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, extname, join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+const VERSION = "0.1.0";
+const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
+const CLIENT = `haryai-skill/${VERSION}`;
+
+// ---- arguments ------------------------------------------------------------
+
+const argv = process.argv.slice(2);
+const cmd = argv[0];
+const pos = [];
+const o = { ref: [] };
+for (let i = 1; i < argv.length; i++) {
+  const a = argv[i];
+  if (["--json", "--audio", "--dry-run", "--yes"].includes(a)) o[a.slice(2)] = true;
+  else if (a === "--ref") o.ref.push(argv[++i]);
+  else if (a.startsWith("--")) o[a.slice(2)] = argv[++i];
+  else pos.push(a);
+}
+
+const die = (msg) => {
+  console.error(msg);
+  process.exit(1);
+};
+const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
+const money = (n) => (n >= 1 ? `$${n.toFixed(2)}` : `$${Number(n.toPrecision(2))}`);
+
+// ---- catalog ----------------------------------------------------------------
+
+async function catalog() {
+  const res = await fetch(CATALOG_URL, { headers: { "User-Agent": CLIENT } }).catch((e) => die(`Can't read ${CATALOG_URL}: ${e.message}`));
+  if (!res.ok) die(`Can't read ${CATALOG_URL}: HTTP ${res.status}`);
+  return res.json();
+}
+
+function findModel(cat, id, kind) {
+  if (!id) die(`--model is required. Run: node haryai.mjs models${kind ? ` --kind ${kind}` : ""}`);
+  const m = cat.models.find((x) => x.id === id);
+  if (!m) die(`No model "${id}". Run: node haryai.mjs models${kind ? ` --kind ${kind}` : ""}`);
+  if (kind && m.kind !== kind) die(`"${id}" is a ${m.kind} model, not ${kind}.`);
+  return m;
+}
+
+function priceLine(m) {
+  if (m.kind === "chat") return `input $${m.price.input} / output $${m.price.output} per 1M tokens`;
+  if (m.kind === "image") return Object.entries(m.price.perImage).map(([s, p]) => `${s} $${p}`).join(", ") + " per image" + (m.price.perReferenceImage ? `, +$${m.price.perReferenceImage} per reference image` : "");
+  return Object.entries(m.price.perSecond).map(([r, p]) => `${r} $${p}`).join(", ") + " per second";
+}
+
+// ---- quotes -------------------------------------------------------------------
+
+/** Ours and the official price for one job, in USD. */
+function quote(m, q) {
+  if (m.kind === "image") {
+    const size = q.size || (m.sizes.includes("2K") ? "2K" : m.sizes.at(-1));
+    if (!m.price.perImage[size]) die(`${m.name} sizes: ${m.sizes.join(", ")}`);
+    const n = Number(q.n || 1);
+    const refs = Number(q.refs || 0);
+    const ours = (m.price.perImage[size] + refs * m.price.perReferenceImage) * n;
+    const official = (m.officialPrice.perImage[size] + refs * m.officialPrice.perReferenceImage) * n;
+    return { ours, official, what: `${n} × ${size} image${n > 1 ? "s" : ""}${refs ? `, ${refs} reference image${refs > 1 ? "s" : ""}` : ""}` };
+  }
+  if (m.kind === "video") {
+    const res = q.resolution || (m.resolutions.includes("720p") ? "720p" : m.resolutions[0]);
+    if (!m.price.perSecond[res]) die(`${m.name} resolutions: ${m.resolutions.join(", ")}`);
+    const s = Number(q.seconds || 5);
+    if (s < m.seconds.min || s > m.seconds.max) die(`Seconds run from ${m.seconds.min} to ${m.seconds.max}.`);
+    return { ours: m.price.perSecond[res] * s, official: m.officialPrice.perSecond[res] * s, what: `${s} s at ${res}` };
+  }
+  const i = Number(q["input-tokens"] || 0);
+  const out = Number(q["output-tokens"] || 0);
+  return {
+    ours: (i * m.price.input + out * m.price.output) / 1e6,
+    official: (i * m.officialPrice.input + out * m.officialPrice.output) / 1e6,
+    what: `${i.toLocaleString("en-US")} input and ${out.toLocaleString("en-US")} output tokens`,
+  };
+}
+
+function quoteLine(m, q) {
+  const { ours, official, what } = quote(m, q);
+  return `${m.name} (${m.id}), ${what}: about ${money(ours)} on HaryAI, ${money(official)} at the official price, ${money(official - ours)} saved (${m.discountPercent}% off).`;
+}
+
+// ---- calls --------------------------------------------------------------------
+
+function auth() {
+  const key = process.env.HARYAI_KEY;
+  if (!key) die("HARYAI_KEY is not set. Get a key on https://haryai.com/en/dashboard and set it in the environment; don't paste it into the chat.");
+  return { Authorization: `Bearer ${key}`, "User-Agent": CLIENT, "X-HaryAI-Client": CLIENT };
+}
+
+const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif" };
+const mimeOf = (f) => MIME[extname(f).toLowerCase()] || "image/png";
+
+async function dataUrl(src) {
+  if (/^(https?|data):/.test(src)) return src;
+  return `data:${mimeOf(src)};base64,${(await readFile(src)).toString("base64")}`;
+}
+
+/** Shorten data URLs so a dry run prints a readable request. */
+const shown = (body) => JSON.stringify(body, (k, v) => (typeof v === "string" && v.startsWith("data:") ? `${v.slice(0, 40)}…(${v.length} chars)` : v), 2);
+
+async function errorOf(res) {
+  const t = await res.text();
+  try {
+    const j = JSON.parse(t);
+    return j.error?.message || j.message || t;
+  } catch {
+    return t.slice(0, 500);
+  }
+}
+
+function explain(status, msg) {
+  if (status === 401) return "The key was refused. Check HARYAI_KEY.";
+  if (status === 403 && /quota|balance/i.test(msg)) return "Balance too low. Top up on https://haryai.com/en/dashboard";
+  return msg;
+}
+
+async function saveImage(item, file) {
+  await mkdir(dirname(file) || ".", { recursive: true });
+  if (item.b64_json) await writeFile(file, Buffer.from(item.b64_json, "base64"));
+  else if (item.url) {
+    const r = await fetch(item.url);
+    if (!r.ok) die(`Download failed: HTTP ${r.status}`);
+    await writeFile(file, Buffer.from(await r.arrayBuffer()));
+  } else die(`No image in the reply: ${JSON.stringify(item).slice(0, 300)}`);
+}
+
+/** A tier and an aspect ratio as WIDTHxHEIGHT with the tier's pixel count
+ *  (multiples of 16), for models whose `size` takes explicit pixels. */
+const TIER_PIXELS = { "1K": 1024 * 1024, "1.5K": 1872 * 1248, "2K": 2048 * 2048, "4K": 4096 * 4096 };
+function pixels(size, aspect) {
+  const [a, b] = aspect.split(":").map(Number);
+  const area = TIER_PIXELS[size];
+  if (!area || !a || !b) return size;
+  const h = Math.sqrt((area * b) / a);
+  const r16 = (x) => Math.max(16, Math.round(x / 16) * 16);
+  return `${r16((h * a) / b)}x${r16(h)}`;
+}
+
+async function image(cat) {
+  const m = findModel(cat, o.model, "image");
+  if (!o.prompt) die('--prompt "..." is required.');
+  const size = o.size || (m.sizes.includes("2K") ? "2K" : m.sizes.at(-1));
+  const aspect = o.aspect || "1:1";
+  const n = Number(o.n || 1);
+  const refs = await Promise.all(o.ref.map(dataUrl));
+  console.log(quoteLine(m, { size, n, refs: refs.length }));
+
+  // The model's dialect (from the catalog) decides the request's shape.
+  let url;
+  let init;
+  let body;
+  if (m.dialect === "size") {
+    body = { model: m.id, prompt: o.prompt, size: o.aspect ? pixels(size, aspect) : size, n, response_format: "b64_json", ...(refs.length ? { image: refs } : {}) };
+    url = `${base(cat)}/v1/images/generations`;
+    init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  } else if (refs.length) {
+    // References go to the edits endpoint as files.
+    body = { model: m.id, prompt: o.prompt, aspect_ratio: aspect, image_size: size, image: o.ref };
+    url = `${base(cat)}/v1/images/edits`;
+    const form = new FormData();
+    form.append("model", m.id);
+    form.append("prompt", o.prompt);
+    form.append("aspect_ratio", aspect);
+    form.append("image_size", size);
+    for (const src of o.ref) {
+      const buf = /^(https?):/.test(src) ? Buffer.from(await (await fetch(src)).arrayBuffer()) : await readFile(src);
+      form.append("image", new Blob([buf], { type: mimeOf(src) }), src.split("/").pop());
+    }
+    init = { method: "POST", body: form };
+  } else {
+    body = { model: m.id, prompt: o.prompt, aspect_ratio: aspect, image_size: size, n: 1 };
+    url = `${base(cat)}/v1/images/generations`;
+    init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  }
+  if (o["dry-run"]) {
+    console.log(`dry run, nothing sent:\nPOST ${url}\n${shown(body)}`);
+    return;
+  }
+  const out = o.out || "haryai-image.png";
+  const files = [];
+  // Models that take one image per request are called n times.
+  const calls = m.dialect === "size" ? 1 : n;
+  for (let c = 0; c < calls; c++) {
+    const res = await fetch(url, { ...init, headers: { ...(init.headers || {}), ...auth() } });
+    if (!res.ok) die(`Image failed (${res.status}): ${explain(res.status, await errorOf(res))}. A failed request isn't charged.`);
+    const reply = await res.json();
+    for (const item of reply.data || []) {
+      const i = files.length;
+      const file = i === 0 ? out : out.replace(/(\.\w+)?$/, (ext) => `-${i + 1}${ext || ".png"}`);
+      await saveImage(item, file);
+      files.push(file);
+    }
+  }
+  console.log(`saved ${files.join(", ")}`);
+}
+
+const base = (cat) => (process.env.HARYAI_BASE_URL || cat.apiBase).replace(/\/+$/, "");
+
+async function getJSON(url) {
+  for (let i = 0; ; i++) {
+    try {
+      const res = await fetch(url, { headers: auth() });
+      if (res.status === 429 || res.status >= 500) throw new Error(`HTTP ${res.status}`);
+      return { res, body: await res.json() };
+    } catch (e) {
+      if (i >= 30) throw e;
+      await sleep(Math.min(5 * (i + 1), 30));
+    }
+  }
+}
+
+async function video(cat) {
+  let id = o.task;
+  if (!id) {
+    const m = findModel(cat, o.model, "video");
+    if (!o.prompt) die('--prompt "..." is required.');
+    const seconds = Number(o.seconds || 5);
+    const resolution = o.resolution || (m.resolutions.includes("720p") ? "720p" : m.resolutions[0]);
+    console.log(quoteLine(m, { seconds, resolution }));
+    if ((o.first || o.last) && o.ref.length) die("Use either --first/--last or --ref in one video, not both.");
+    const content = [{ type: "text", text: o.prompt }];
+    if (o.first) content.push({ type: "image_url", image_url: { url: await dataUrl(o.first) }, role: "first_frame" });
+    if (o.last) content.push({ type: "image_url", image_url: { url: await dataUrl(o.last) }, role: "last_frame" });
+    for (const r of o.ref) content.push({ type: "image_url", image_url: { url: await dataUrl(r) }, role: "reference_image" });
+    // Always send the duration: without it the longest clip is held from the balance.
+    const body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: !!o.audio };
+    const url = `${base(cat)}/api/v3/contents/generations/tasks`;
+    if (o["dry-run"]) {
+      console.log(`dry run, nothing sent:\nPOST ${url}\n${shown(body)}`);
+      return;
+    }
+    const res = await fetch(url, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) die(`Submit failed (${res.status}): ${explain(res.status, await errorOf(res))}`);
+    id = (await res.json()).id;
+    if (!id) die("Submit returned no task id.");
+    console.log(`task ${id} submitted. If this stops, resume with: node haryai.mjs video --task ${id}`);
+  }
+  let task;
+  for (;;) {
+    const { res, body } = await getJSON(`${base(cat)}/api/v3/contents/generations/tasks/${id}`);
+    if (!res.ok) die(`Query failed (${res.status}): ${JSON.stringify(body)}`);
+    task = body;
+    if (task.status === "succeeded" || task.status === "failed") break;
+    process.stdout.write(`${task.status} `);
+    await sleep(Number(process.env.HARYAI_POLL_SECONDS || 10));
+  }
+  console.log(task.status);
+  if (task.status === "failed") die(`failed: ${JSON.stringify(task.error)}. Failed tasks are refunded in full; change the prompt or the image and try again.`);
+  const dir = o.out || "haryai-out";
+  await mkdir(dir, { recursive: true });
+  const file = join(dir, `${id}.mp4`);
+  for (let i = 0; ; i++) {
+    try {
+      const v = await fetch(task.content.video_url);
+      if (!v.ok) throw new Error(`HTTP ${v.status}`);
+      await pipeline(Readable.fromWeb(v.body), createWriteStream(file));
+      break;
+    } catch (e) {
+      if (i >= 4) die(`Download failed: ${e.message}. The link lasts 24 hours; run: node haryai.mjs video --task ${id}`);
+      await sleep(5);
+    }
+  }
+  console.log(`saved ${file}`);
+}
+
+// ---- main ---------------------------------------------------------------------
+
+const cat = await catalog();
+if (cmd === "models") {
+  const ms = cat.models.filter((m) => !o.kind || m.kind === o.kind);
+  if (o.json) console.log(JSON.stringify(ms, null, 2));
+  else
+    for (const m of ms)
+      console.log(`${m.kind}  ${m.id}  ${m.name}, ${m.discountPercent}% off the official price\n  best for: ${m.bestFor}${m.note ? `\n  note: ${m.note}` : ""}\n  price: ${priceLine(m)}${m.sizes ? `\n  sizes: ${m.sizes.join(", ")}` : ""}${m.resolutions ? `\n  resolutions: ${m.resolutions.join(", ")}, ${m.seconds.min}-${m.seconds.max} s` : ""}`);
+} else if (cmd === "quote") {
+  const kind = pos[0];
+  console.log(quoteLine(findModel(cat, o.model, kind), o));
+} else if (cmd === "image") await image(cat);
+else if (cmd === "video") await video(cat);
+else die("Commands: models, quote, image, video. See the top of this file.");
