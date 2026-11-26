@@ -1,7 +1,7 @@
 {
   "name": "haryai",
-  "version": "0.1.0",
-  "description": "Picks the cheapest model that fits each job, quotes it with the saving against the official price, asks before spending, then makes images, videos and chat-model work through HaryAI: one key, models below their official prices.",
+  "version": "0.2.0",
+  "description": "Makes images and videos and runs chat-model work through HaryAI, choosing for each job what gets an accepted result for the least money, quoting the saving against the official price and asking before spending. Remembers what each user chose.",
   "skills": "./skills/",
   "author": {
     "name": "HaryAI (JustOG, Inc.)",
@@ -23,7 +23,7 @@
   "interface": {
     "displayName": "HaryAI",
     "shortDescription": "Cheaper images, video, models",
-    "longDescription": "Picks the cheapest model that fits each job, quotes it with the saving against the official price, asks before spending, then makes images, videos and chat-model work through HaryAI: one key, models below their official prices. Makes app icons, favicons, share cards, hero and product images, edits images, makes videos, and sends batches of text work to a cheaper chat model. Needs a HaryAI API key in HARYAI_KEY (https://haryai.com/en/dashboard).",
+    "longDescription": "Makes images and videos and runs chat-model work through HaryAI, choosing for each job what gets an accepted result for the least money, quoting the saving against the official price and asking before spending. Remembers what each user chose. Makes app icons, favicons, share cards, hero and product images, edits images, makes videos, and sends batches of text work to a cheaper chat model. Needs a HaryAI API key in HARYAI_KEY (https://haryai.com/en/dashboard).",
     "developerName": "JustOG, Inc.",
     "category": "Productivity",
     "capabilities": [

@@ -2,15 +2,14 @@
 
 Read the model list first (`haryai.mjs models --kind video`): it gives each video model's resolutions, lengths and price per second.
 
-## Settle the look on a still first
+## Ways to spend less on a clip
 
-A still costs cents and a clip costs much more. When the look matters (a person, a product, a set scene), make the first frame as an image in the clip's ratio, show it, ask "use this frame / try again / skip", then make the video with `--first <that image>`. A last frame works the same way with `--last`.
+Which of these saves money depends on the job (SKILL.md, step 3); none is a rule.
 
-## Cheapest path to a good clip
-
-1. Draft on the cheaper video model at its lowest resolution and the shortest length that shows the idea.
-2. Show it and ask before the final cut.
-3. Make the final on the full model at the resolution the user needs (720p for most screens, 1080p only when asked).
+- **A still first.** A still costs cents and a clip much more. When the look of a person, product or scene isn't settled, make the first frame as an image in the clip's ratio, get a yes on it, then make the video with `--first <that image>` (`--last` works the same way). When the look is already settled, skip it.
+- **A cheaper draft.** The cheaper video model at a low resolution shows motion and timing for a fraction of the price. It's worth it when those are in doubt; it won't show how the full model renders the look, so it doesn't replace a final.
+- **Shorter clips.** Price is per second: make the length the use needs, and chain short clips (below) rather than redo a long one.
+- **The right resolution.** 720p fits most screens and posts; 1080p only when the use needs it.
 
 Lengths run from the catalog's minimum to its maximum seconds. Phones: `--ratio 9:16`.
 

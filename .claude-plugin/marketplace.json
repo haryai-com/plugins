@@ -1,8 +1,19 @@
 {
   "name": "haryai",
-  "owner": { "name": "HaryAI (JustOG, Inc.)", "email": "support@haryai.com" },
-  "metadata": { "description": "HaryAI plugins for Claude Code: images, video and chat models below their official prices." },
+  "owner": {
+    "name": "HaryAI (JustOG, Inc.)",
+    "email": "support@haryai.com"
+  },
+  "metadata": {
+    "description": "HaryAI plugins for Claude Code: images, video and chat models below their official prices."
+  },
   "plugins": [
-    { "name": "haryai", "source": "./plugins/haryai", "description": "Picks the cheapest model that fits each job, quotes it with the saving against the official price, asks before spending, then makes images, videos and chat-model work through HaryAI: one key, models below their official prices.", "version": "0.1.0", "category": "productivity" }
+    {
+      "name": "haryai",
+      "source": "./plugins/haryai",
+      "description": "Makes images and videos and runs chat-model work through HaryAI, choosing for each job what gets an accepted result for the least money, quoting the saving against the official price and asking before spending. Remembers what each user chose.",
+      "version": "0.2.0",
+      "category": "productivity"
+    }
   ]
 }

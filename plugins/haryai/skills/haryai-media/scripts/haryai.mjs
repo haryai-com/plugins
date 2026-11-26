@@ -10,20 +10,27 @@
 //   node haryai.mjs video --model <id> --prompt "..." [--seconds 5] [--resolution 720p] [--ratio 16:9]
 //                         [--audio] [--first img] [--last img] [--ref img]... [--out dir]
 //   node haryai.mjs video --task <id> [--out dir]          resume a submitted video
+//   node haryai.mjs notes [--clear]                          what this user chose before
+//   node haryai.mjs note "<text>"                            remember a choice for next time
 //
 // Every model, its price and what it's best for come from the catalog at run
 // time (HARYAI_CATALOG_URL, default https://haryai.com/models.json); nothing
 // here names a model. --dry-run prints the quote and the request and sends
 // nothing. HARYAI_BASE_URL points the calls somewhere else (a local mock while
 // developing). The key is HARYAI_KEY.
+//
+// Notes and history live in ~/.haryai (HARYAI_HOME): notes.jsonl holds what
+// the agent was told to remember about this user's choices; history.jsonl
+// gets a line for every image or video made. Both stay on this computer.
 
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
 const CLIENT = `haryai-skill/${VERSION}`;
 
@@ -47,6 +54,37 @@ const die = (msg) => {
 };
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
 const money = (n) => (n >= 1 ? `$${n.toFixed(2)}` : `$${Number(n.toPrecision(2))}`);
+
+// ---- notes and history ----------------------------------------------------
+
+const HOME = process.env.HARYAI_HOME || join(homedir(), ".haryai");
+const NOTES = join(HOME, "notes.jsonl");
+const HISTORY = join(HOME, "history.jsonl");
+
+async function append(file, entry) {
+  await mkdir(HOME, { recursive: true });
+  await appendFile(file, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
+}
+
+async function lines(file, last) {
+  const text = await readFile(file, "utf8").catch(() => "");
+  return text.split("\n").filter(Boolean).slice(-last).map((l) => JSON.parse(l));
+}
+
+async function notes() {
+  if (o.clear) {
+    await rm(NOTES, { force: true });
+    await rm(HISTORY, { force: true });
+    console.log("Notes and history cleared.");
+    return;
+  }
+  const ns = await lines(NOTES, 50);
+  const hs = await lines(HISTORY, 20);
+  console.log(ns.length ? "Notes:" : "No notes yet.");
+  for (const n of ns) console.log(`  ${n.at.slice(0, 10)}  ${n.note}`);
+  console.log(hs.length ? "Made before (newest last):" : "Nothing made yet.");
+  for (const h of hs) console.log(`  ${h.at.slice(0, 10)}  ${h.kind} ${h.model || ""} ${h.what || ""} ${h.cost != null ? money(h.cost) : ""}  "${(h.prompt || "").slice(0, 80)}"  ${(h.files || []).join(", ")}`);
+}
 
 // ---- catalog ----------------------------------------------------------------
 
@@ -217,6 +255,8 @@ async function image(cat) {
     }
   }
   console.log(`saved ${files.join(", ")}`);
+  const { ours, what } = quote(m, { size, n, refs: refs.length });
+  await append(HISTORY, { kind: "image", model: m.id, what, cost: ours, prompt: o.prompt, files, dir: process.cwd() });
 }
 
 const base = (cat) => (process.env.HARYAI_BASE_URL || cat.apiBase).replace(/\/+$/, "");
@@ -236,12 +276,15 @@ async function getJSON(url) {
 
 async function video(cat) {
   let id = o.task;
+  let made = { kind: "video", task: id };
   if (!id) {
     const m = findModel(cat, o.model, "video");
     if (!o.prompt) die('--prompt "..." is required.');
     const seconds = Number(o.seconds || 5);
     const resolution = o.resolution || (m.resolutions.includes("720p") ? "720p" : m.resolutions[0]);
     console.log(quoteLine(m, { seconds, resolution }));
+    const { ours, what } = quote(m, { seconds, resolution });
+    made = { kind: "video", model: m.id, what, cost: ours, prompt: o.prompt };
     if ((o.first || o.last) && o.ref.length) die("Use either --first/--last or --ref in one video, not both.");
     const content = [{ type: "text", text: o.prompt }];
     if (o.first) content.push({ type: "image_url", image_url: { url: await dataUrl(o.first) }, role: "first_frame" });
@@ -259,6 +302,7 @@ async function video(cat) {
     id = (await res.json()).id;
     if (!id) die("Submit returned no task id.");
     console.log(`task ${id} submitted. If this stops, resume with: node haryai.mjs video --task ${id}`);
+    made.task = id;
   }
   let task;
   for (;;) {
@@ -286,9 +330,21 @@ async function video(cat) {
     }
   }
   console.log(`saved ${file}`);
+  await append(HISTORY, { ...made, files: [file], dir: process.cwd() });
 }
 
 // ---- main ---------------------------------------------------------------------
+
+if (cmd === "notes") {
+  await notes();
+  process.exit(0);
+}
+if (cmd === "note") {
+  if (!pos[0]) die('Usage: node haryai.mjs note "<what to remember>"');
+  await append(NOTES, { note: pos.join(" ") });
+  console.log("Noted.");
+  process.exit(0);
+}
 
 const cat = await catalog();
 if (cmd === "models") {
@@ -302,4 +358,4 @@ if (cmd === "models") {
   console.log(quoteLine(findModel(cat, o.model, kind), o));
 } else if (cmd === "image") await image(cat);
 else if (cmd === "video") await video(cat);
-else die("Commands: models, quote, image, video. See the top of this file.");
+else die("Commands: models, quote, image, video, notes, note. See the top of this file.");

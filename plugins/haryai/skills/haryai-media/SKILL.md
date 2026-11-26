@@ -1,0 +1,72 @@
+---
+name: haryai-media
+description: Make and edit images and videos through HaryAI (Seedance, Nano Banana, Seedream and more, below their official prices), choosing the model and settings that get this user an accepted result for the least money, and asking before spending. Use when the user or the project needs a bitmap image or a video clip (an app icon, favicon, share card, hero or product image, illustration, poster, ad or product clip, a video from a still, effects on footage) or wants an existing image edited. Not for visuals better built as code (HTML/CSS/SVG/canvas animation, UI mockups, charts), or when an existing asset already does the job.
+---
+
+# HaryAI media
+
+`scripts/haryai.mjs` does the work. It needs Node 18 or later and the key in `HARYAI_KEY`. If the key is missing, tell the user to get one on https://haryai.com/en/dashboard and set it in the environment; never ask them to paste it into the chat.
+
+## 1. Know this user
+
+```sh
+node <this skill>/scripts/haryai.mjs notes
+```
+
+It prints what you noted about this user before (models they prefer, how picky they are, what they rejected, how much they let you spend without asking) and what was made for them, with prompts, costs and files. Follow it. A file made before for the same job may already do: offer it before making a new one.
+
+## 2. Know the prices
+
+```sh
+node <this skill>/scripts/haryai.mjs models [--kind image|video]
+```
+
+Every model with what it's best for, its sizes or resolutions and lengths, and its price. Models change: read the list, never a model name from memory. What a job costs:
+
+- An image: its size and how many; each reference image may add to it.
+- A video: seconds times the price per second at that resolution, so length and resolution are most of it.
+- A failed request costs nothing, and a failed video task (moderation included) is refunded in full.
+- A result the user rejects costs the whole price again. How likely the first try is accepted is part of the price.
+
+## 3. Choose for the lowest total cost
+
+The cheapest choice is the one that gets this user a result they accept for the least money in total, not the lowest price per request. Think it through from the context:
+
+- How settled is what they want? A clear brief, a reference, or a look they've accepted before: make the final once. Only a vague wish: a few cheap variants to pick from may cost less than finals that miss.
+- How hard is it to get right first time? Readable text in an image, a real person's likeness, a product that must match: a model whose "best for" fits usually costs less in the end than a cheaper one that needs retries.
+- Where will it be used? Size and resolution to fit that use (a favicon, a social post, a 4K screen), no more.
+- What does it have to match? Assets in one set (an icon and its favicons, a series of shots) cost less made from one source image than made separately and redone to match.
+- Is there a way that costs nothing? Code, a file already in the project, an image tool the user already pays for in this app. Any of these is an option to put next to ours; pick what fits the job best.
+
+Say the choice in one line: what you'll use, why it fits, the price and what it saves against the official price.
+
+## 4. Quote and ask
+
+```sh
+node <this skill>/scripts/haryai.mjs quote image --model <id> --size 2K --n 1 [--refs 1]
+node <this skill>/scripts/haryai.mjs quote video --model <id> --seconds 5 --resolution 720p
+```
+
+Ask before spending, with the quote and the other reasonable choices and their prices. In Claude Code use the AskUserQuestion tool; elsewhere ask in text and wait. Ask once per batch. If the notes or the user say how much you may spend without asking, follow that. `--dry-run` prints the quote and the request and sends nothing.
+
+## 5. Make it
+
+```sh
+node <this skill>/scripts/haryai.mjs image --model <id> --prompt "..." --size 2K --aspect 16:9 [--n 2] [--ref photo.png] --out path/to/file.png
+node <this skill>/scripts/haryai.mjs video --model <id> --prompt "..." --seconds 5 --resolution 720p --ratio 16:9 [--audio] [--first frame.png] [--last frame.png] [--ref image.png] --out path/to/dir
+```
+
+- `--ref` passes reference images (a person or product to keep, or the image to edit).
+- A video is a task: the script waits and saves the mp4. If it stops, resume with `video --task <id>`; don't submit again.
+- "Balance too low" means the user tops up on https://haryai.com/en/dashboard.
+
+For project assets read `references/assets.md` first; for video, `references/video.md`.
+
+## 6. Finish and remember
+
+- Save files where the project needs them, under clear names, and open or show them. Report the files and the cost with the saving.
+- When the user picks, rejects or says how they like things, note it for next time in one line:
+
+```sh
+node <this skill>/scripts/haryai.mjs note "Wants warm light and no text on hero images; rejected two cool-toned drafts"
+```

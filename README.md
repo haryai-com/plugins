@@ -2,15 +2,16 @@
 
 The `haryai` plugin lets Claude Code or Codex make images and videos, and run chat models, through [HaryAI](https://haryai.com/en?utm_source=github&utm_medium=readme&utm_campaign=plugins), where one API key covers image, video and chat models below their official prices.
 
-It works like a rewards card that picks the best rate for each purchase. For every job it reads the models on sale, picks the cheapest one that does the job well, shows the price and what it saves against the official price, and spends nothing until you say yes.
+It has two skills: `haryai-media` for images and video, and `haryai-models` for text work on cheaper chat models. For every job the agent reads the models on sale and works out what gets you a result you accept for the least money in total: a clear brief is made once, a vague one may start with cheap variants, and a job that a cheaper model would get wrong goes to one that gets it right first time. It shows the price and what it saves against the official price, and spends nothing until you say yes.
 
 ## What it does
 
 - **Project assets.** App icons and favicons, social share cards (Open Graph), hero and product images, illustrations and posters. It generates one master image per asset and cuts it locally into every size the project needs. Then it puts the files where the framework expects them (Next.js, Vite, Astro, iOS, Android, Chrome extensions).
 - **Image edits.** It changes an existing image from a description, or keeps a person or a product from a reference photo.
-- **Video.** It settles the look on a cheap still first, drafts on the cheaper video model, and makes the final cut only when you approve it.
+- **Video.** Clips from a prompt, a first and last frame, or reference images. When the look isn't settled it can make a still first; when it is, it goes straight to the clip.
 - **Cheaper text work.** It quotes and runs large batches (translating, summarising, tagging many files) on a cheaper chat model.
 - **Code that calls a model.** It writes code against HaryAI's OpenAI- and Anthropic-compatible API.
+- **Your habits.** It notes what you pick and reject, and how much it may spend without asking, in `~/.haryai` on your computer, and follows that next time. `haryai.mjs notes --clear` forgets it.
 
 The plugin names no model. It reads the live list from [haryai.com/models.json](https://haryai.com/models.json), so new models and price changes reach it without an update.
 
@@ -69,10 +70,11 @@ Add `--dry-run` to any `haryai.mjs image` or `video` command to print the quote 
 plugins/haryai/
   .claude-plugin/plugin.json           Claude Code manifest
   .codex-plugin/plugin.json            Codex manifest
-  skills/haryai/SKILL.md               choose, quote, ask, make
-  skills/haryai/scripts/haryai.mjs     models, quote, image, video
-  skills/haryai/references/assets.md   sizes, kinds of model, where files go
-  skills/haryai/references/video.md    stills first, prompts, chaining clips
+  skills/haryai-media/SKILL.md                 images and video: choose, quote, ask, make, remember
+  skills/haryai-media/scripts/haryai.mjs       models, quote, image, video, notes, note
+  skills/haryai-media/references/assets.md     sizes, kinds of model, where files go
+  skills/haryai-media/references/video.md      ways to spend less, prompts, chaining clips
+  skills/haryai-models/SKILL.md                text work on cheaper chat models, code that calls them
 dev/mock-gateway.mjs                   fake gateway for testing
 ```
 
