@@ -31,11 +31,7 @@ codex plugin marketplace add haryai-com/plugins
 codex plugin add haryai@haryai
 ```
 
-Then set your key. You can get one on your [HaryAI account page](https://haryai.com/en/dashboard?utm_source=github&utm_medium=readme&utm_campaign=plugins); a verified new account comes with a small balance to try it.
-
-```sh
-export HARYAI_KEY=...
-```
+Then give it your key. You can get one on your [HaryAI account page](https://haryai.com/en/dashboard?utm_source=github&utm_medium=readme&utm_campaign=plugins), which also has a prompt that installs the plugin and stores the key for your agent; a verified new account comes with a small balance to try it. The skills read the key from the environment variable `HARYAI_KEY`, or else from the file `~/.haryai/key`. Desktop apps don't read your shell profile, so keep it where your agent keeps settings (Codex: `[shell_environment_policy.set]` in `~/.codex/config.toml`; Claude Code: `env` in `~/.claude/settings.json`) or in that file.
 
 It needs Node 18 or later and has no other dependencies. To resize images it uses `sips` (macOS), ImageMagick or ffmpeg, whichever is installed.
 

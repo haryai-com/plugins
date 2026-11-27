@@ -5,7 +5,7 @@ description: Run text work on HaryAI's chat models (DeepSeek and more, below the
 
 # HaryAI chat models
 
-The key is in `HARYAI_KEY`. If it is missing, tell the user to get one on https://haryai.com/en/dashboard and set it in the environment; never ask them to paste it into the chat.
+The key is the environment variable `HARYAI_KEY`, or else the file `~/.haryai/key`. If neither is there, ask the user to copy the agent prompt on https://haryai.com/en/dashboard and send it to you (it stores the key); never ask them to paste the key into the chat.
 
 ## 1. Read what's on sale
 
@@ -30,8 +30,8 @@ Estimate the tokens (about 4 characters per token in English, 1.5 in Chinese; ad
 
 ## 4. Run it
 
-Write a short script that sends the items a few at a time to `<apiBase>/v1/chat/completions` (OpenAI format, `Authorization: Bearer $HARYAI_KEY`), saves each result as it arrives, and skips items already done, so a stop can resume. A failed request isn't charged; retry it after a pause. Report what was done and the cost.
+Write a short script that sends the items a few at a time to `<apiBase>/v1/chat/completions` (OpenAI format, `Authorization: Bearer <key>`), saves each result as it arrives, and skips items already done, so a stop can resume. A failed request isn't charged; retry it after a pause. Report what was done and the cost.
 
 ## Code that calls a model
 
-HaryAI speaks the OpenAI format at `<apiBase>/v1` and the Anthropic format at `<apiBase>`. Take the model id from the list, the key from `HARYAI_KEY`, and read the docs the list links to before writing the call.
+HaryAI speaks the OpenAI format at `<apiBase>/v1` and the Anthropic format at `<apiBase>`. Take the model id from the list and the key from `HARYAI_KEY` or `~/.haryai/key`, and read the docs the list links to before writing the call.

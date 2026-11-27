@@ -17,7 +17,7 @@
 // time (HARYAI_CATALOG_URL, default https://haryai.com/models.json); nothing
 // here names a model. --dry-run prints the quote and the request and sends
 // nothing. HARYAI_BASE_URL points the calls somewhere else (a local mock while
-// developing). The key is HARYAI_KEY.
+// developing). The key is HARYAI_KEY, or the file ~/.haryai/key.
 //
 // Notes and history live in ~/.haryai (HARYAI_HOME): notes.jsonl holds what
 // the agent was told to remember about this user's choices; history.jsonl
@@ -144,10 +144,16 @@ function quoteLine(m, q) {
 
 // ---- calls --------------------------------------------------------------------
 
+/** The key: HARYAI_KEY in the environment, else the file ~/.haryai/key
+ *  (HARYAI_HOME), for agents that can't keep an environment variable. */
+let KEY;
+async function loadKey() {
+  KEY = process.env.HARYAI_KEY || (await readFile(join(HOME, "key"), "utf8").catch(() => "")).trim();
+}
+
 function auth() {
-  const key = process.env.HARYAI_KEY;
-  if (!key) die("HARYAI_KEY is not set. Get a key on https://haryai.com/en/dashboard and set it in the environment; don't paste it into the chat.");
-  return { Authorization: `Bearer ${key}`, "User-Agent": CLIENT, "X-HaryAI-Client": CLIENT };
+  if (!KEY) die("No HaryAI key: HARYAI_KEY is not set and ~/.haryai/key doesn't exist. Ask the user to copy the agent prompt on https://haryai.com/en/dashboard and send it to you; it stores the key. Don't ask them to paste the key into the chat.");
+  return { Authorization: `Bearer ${KEY}`, "User-Agent": CLIENT, "X-HaryAI-Client": CLIENT };
 }
 
 const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif" };
@@ -346,6 +352,7 @@ if (cmd === "note") {
   process.exit(0);
 }
 
+await loadKey();
 const cat = await catalog();
 if (cmd === "models") {
   const ms = cat.models.filter((m) => !o.kind || m.kind === o.kind);

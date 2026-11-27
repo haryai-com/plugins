@@ -5,9 +5,9 @@ description: Make and edit images and videos through HaryAI (Seedance, Nano Bana
 
 # HaryAI media
 
-`scripts/haryai.mjs` does the work. It needs Node 18 or later and the key in `HARYAI_KEY`. If the key is missing, tell the user to get one on https://haryai.com/en/dashboard and set it in the environment; never ask them to paste it into the chat.
+`scripts/haryai.mjs` does the work. It needs Node 18 or later. The key is the environment variable `HARYAI_KEY`, or else the file `~/.haryai/key`. If neither is there, ask the user to copy the agent prompt on https://haryai.com/en/dashboard and send it to you (it stores the key); never ask them to paste the key into the chat.
 
-Without Node, follow the same steps by hand: read the models and prices from https://haryai.com/models.json, work out the quote from them, and call the API as the docs it links to describe (https://haryai.com/docs/image.md, https://haryai.com/docs/video.md). Notes then live in `~/.haryai/notes.jsonl`, one JSON object per line with `at` and `note`.
+Without Node, follow the same steps by hand: read the models and prices from https://haryai.com/models.json, work out the quote from them, and call the API as the docs it links to describe (https://haryai.com/docs/image.md, https://haryai.com/docs/video.md), with the key from the same place. Notes then live in `~/.haryai/notes.jsonl`, one JSON object per line with `at` and `note`.
 
 ## 1. Know this user
 
