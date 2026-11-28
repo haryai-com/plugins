@@ -30,7 +30,7 @@ import { dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
 const CLIENT = `haryai-skill/${VERSION}`;
 
@@ -88,10 +88,19 @@ async function notes() {
 
 // ---- catalog ----------------------------------------------------------------
 
+/** The public list; with a key, the models that key may use at its own
+ *  prices instead (HaryAI's /v1/models gives the same fields per model). */
 async function catalog() {
   const res = await fetch(CATALOG_URL, { headers: { "User-Agent": CLIENT } }).catch((e) => die(`Can't read ${CATALOG_URL}: ${e.message}`));
   if (!res.ok) die(`Can't read ${CATALOG_URL}: HTTP ${res.status}`);
-  return res.json();
+  const cat = await res.json();
+  if (KEY) {
+    const mine = await fetch(`${base(cat)}/v1/models`, { headers: auth() }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const cards = (mine?.data || []).filter((m) => m && typeof m.kind === "string" && m.price);
+    const rank = { chat: 0, image: 1, video: 2 };
+    if (cards.length) cat.models = cards.sort((a, b) => (rank[a.kind] ?? 3) - (rank[b.kind] ?? 3) || a.name.localeCompare(b.name));
+  }
+  return cat;
 }
 
 function findModel(cat, id, kind) {

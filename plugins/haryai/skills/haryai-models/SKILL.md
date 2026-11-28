@@ -10,10 +10,10 @@ The key is the environment variable `HARYAI_KEY`, or else the file `~/.haryai/ke
 ## 1. Read what's on sale
 
 ```sh
-curl -s https://haryai.com/models.json
+curl -s https://api.haryai.com/v1/models -H "Authorization: Bearer $HARYAI_KEY"
 ```
 
-It lists every model (use those with `"kind": "chat"`) with what it's best for, its context size, whether it reads images, its price per million tokens and the official price, plus the API base (`apiBase`) and the docs. Models change: read it, never a model name from memory.
+It lists every model this key may use (use those with `"kind": "chat"`) with what it's best for, its context size, whether it reads images, the key's own price per million tokens and the official price. Without a key, https://haryai.com/models.json has the same fields at the public prices, plus the API base (`apiBase`) and the docs. Models change: read it, never a model name from memory.
 
 ## 2. Choose for the lowest total cost
 
