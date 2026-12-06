@@ -133,7 +133,7 @@ createServer(async (req, res) => {
   }
   if (req.method === "POST" && url.pathname === "/api/v3/contents/generations/tasks") {
     const id = `mock-${Date.now().toString(36)}`;
-    tasks.set(id, { polls: 0, fail: String(entry.prompt || "").includes("MOCK_POLICY") });
+    tasks.set(id, { polls: 0, fail: String(entry.prompt || "").includes("MOCK_POLICY"), model: entry.fields?.model, duration: entry.fields?.duration });
     return send(res, 200, { id });
   }
   const m = url.pathname.match(/^\/api\/v3\/contents\/generations\/tasks\/([\w-]+)$/);
@@ -144,7 +144,7 @@ createServer(async (req, res) => {
     if (t.polls === 1) return send(res, 200, { id: m[1], status: "queued" });
     if (t.polls === 2) return send(res, 200, { id: m[1], status: "running" });
     if (t.fail) return send(res, 200, { id: m[1], status: "failed", error: { code: "OutputVideoSensitiveContentDetected", message: "The output video may contain sensitive content." } });
-    return send(res, 200, { id: m[1], status: "succeeded", content: { video_url: `http://localhost:${PORT}/files/${m[1]}.mp4` } });
+    return send(res, 200, { id: m[1], model: t.model, status: "succeeded", duration: t.duration, content: { video_url: `http://localhost:${PORT}/files/${m[1]}.mp4` } });
   }
   send(res, 404, { error: { message: `mock has no ${req.method} ${url.pathname}` } });
 }).listen(PORT, () => console.log(`mock HaryAI gateway on http://localhost:${PORT} (log: ${LOG})`));

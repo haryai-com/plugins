@@ -8,7 +8,8 @@
 //   node haryai.mjs quote chat  --model <id> --input-tokens 100000 --output-tokens 20000
 //   node haryai.mjs image --model <id> --prompt "..." [--size 2K] [--aspect 16:9] [--n 1] [--ref img]... [--out file.png]
 //   node haryai.mjs video --model <id> --prompt "..." [--seconds 5] [--resolution 720p] [--ratio 16:9]
-//                         [--audio] [--first img] [--last img] [--ref img]... [--out dir]
+//                         [--audio] [--first img] [--last img] [--ref img]... [--draft] [--out dir]
+//   node haryai.mjs video --final <draft task id> [--out dir]   the 1080p final of a draft
 //   node haryai.mjs video --task <id> [--out dir]          resume a submitted video
 //   node haryai.mjs notes [--clear]                          what this user chose before
 //   node haryai.mjs note "<text>"                            remember a choice for next time
@@ -30,7 +31,7 @@ import { dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
 const CLIENT = `haryai-skill/${VERSION}`;
 
@@ -42,7 +43,7 @@ const pos = [];
 const o = { ref: [] };
 for (let i = 1; i < argv.length; i++) {
   const a = argv[i];
-  if (["--json", "--audio", "--dry-run", "--yes"].includes(a)) o[a.slice(2)] = true;
+  if (["--json", "--audio", "--dry-run", "--yes", "--draft"].includes(a)) o[a.slice(2)] = true;
   else if (a === "--ref") o.ref.push(argv[++i]);
   else if (a.startsWith("--")) o[a.slice(2)] = argv[++i];
   else pos.push(a);
@@ -289,36 +290,59 @@ async function getJSON(url) {
   }
 }
 
+/** Draft mode, on the models whose catalog card says `draft`: `--draft`
+ *  makes a 480p draft at the 480p price; `--final <draft task id>` turns a
+ *  draft into the 1080p final, keeping its prompt, references, duration and
+ *  ratio (https://haryai.com/docs/video.md, Draft). */
+async function finalOf(cat, draftId) {
+  // The draft's model and length: from this computer's history, else the
+  // task, else --model / --seconds.
+  const mine = (await lines(HISTORY, 500)).reverse().find((h) => h.task === draftId) || {};
+  const { res, body: draft } = await getJSON(`${base(cat)}/api/v3/contents/generations/tasks/${draftId}`);
+  if (!res.ok) die(`Can't read draft ${draftId} (${res.status}): ${JSON.stringify(draft)}`);
+  if (draft.status !== "succeeded") die(`Draft ${draftId} is ${draft.status}; a final needs a draft that succeeded.`);
+  const modelId = o.model || mine.model || (cat.models.some((x) => x.id === draft.model) ? draft.model : undefined);
+  if (!modelId) die("Which model made the draft? Add --model <id>.");
+  const m = findModel(cat, modelId, "video");
+  if (m.draft === false) die(`${m.name} has no Draft mode.`);
+  const seconds = Number(o.seconds || mine.seconds || draft.duration);
+  if (!seconds) die("How long is the draft? Add --seconds <n>.");
+  console.log(quoteLine(m, { seconds, resolution: "1080p" }));
+  const { ours, what } = quote(m, { seconds, resolution: "1080p" });
+  const body = { model: m.id, content: [{ type: "draft_task", draft_task: { id: draftId } }] };
+  return { body, made: { kind: "video", model: m.id, seconds, what: `${what}, the final of draft ${draftId}`, cost: ours, prompt: mine.prompt } };
+}
+
 async function video(cat) {
   let id = o.task;
   let made = { kind: "video", task: id };
-  if (!id) {
+  if (!id && o.final) {
+    const f = await finalOf(cat, o.final);
+    made = f.made;
+    id = await submit(cat, f.body);
+    made.task = id;
+  } else if (!id) {
     const m = findModel(cat, o.model, "video");
     if (!o.prompt) die('--prompt "..." is required.');
     const seconds = Number(o.seconds || 5);
-    const resolution = o.resolution || (m.resolutions.includes("720p") ? "720p" : m.resolutions[0]);
+    if (o.draft && m.draft === false) die(`${m.name} has no Draft mode; the models that do say so in: node haryai.mjs models --kind video`);
+    // A draft is 480p.
+    const resolution = o.draft ? "480p" : o.resolution || (m.resolutions.includes("720p") ? "720p" : m.resolutions[0]);
     console.log(quoteLine(m, { seconds, resolution }));
     const { ours, what } = quote(m, { seconds, resolution });
-    made = { kind: "video", model: m.id, what, cost: ours, prompt: o.prompt };
+    made = { kind: "video", model: m.id, seconds, what, cost: ours, prompt: o.prompt };
     if ((o.first || o.last) && o.ref.length) die("Use either --first/--last or --ref in one video, not both.");
     const content = [{ type: "text", text: o.prompt }];
     if (o.first) content.push({ type: "image_url", image_url: { url: await dataUrl(o.first) }, role: "first_frame" });
     if (o.last) content.push({ type: "image_url", image_url: { url: await dataUrl(o.last) }, role: "last_frame" });
     for (const r of o.ref) content.push({ type: "image_url", image_url: { url: await dataUrl(r) }, role: "reference_image" });
     // Always send the duration: without it the longest clip is held from the balance.
-    const body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: !!o.audio };
-    const url = `${base(cat)}/api/v3/contents/generations/tasks`;
-    if (o["dry-run"]) {
-      console.log(`dry run, nothing sent:\nPOST ${url}\n${shown(body)}`);
-      return;
-    }
-    const res = await fetch(url, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (!res.ok) die(`Submit failed (${res.status}): ${explain(res.status, await errorOf(res))}`);
-    id = (await res.json()).id;
-    if (!id) die("Submit returned no task id.");
-    console.log(`task ${id} submitted. If this stops, resume with: node haryai.mjs video --task ${id}`);
+    const body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: !!o.audio, ...(o.draft ? { draft: true } : {}) };
+    if (o.draft) made.what += ", a draft";
+    id = await submit(cat, body);
     made.task = id;
   }
+  if (!id) return;
   let task;
   for (;;) {
     const { res, body } = await getJSON(`${base(cat)}/api/v3/contents/generations/tasks/${id}`);
@@ -345,7 +369,23 @@ async function video(cat) {
     }
   }
   console.log(`saved ${file}`);
+  if (o.draft) console.log(`This is a 480p draft. For its 1080p final: node haryai.mjs video --final ${id}`);
   await append(HISTORY, { ...made, files: [file], dir: process.cwd() });
+}
+
+/** Submits a video task and returns its id (nothing with --dry-run). */
+async function submit(cat, body) {
+  const url = `${base(cat)}/api/v3/contents/generations/tasks`;
+  if (o["dry-run"]) {
+    console.log(`dry run, nothing sent:\nPOST ${url}\n${shown(body)}`);
+    return undefined;
+  }
+  const res = await fetch(url, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) die(`Submit failed (${res.status}): ${explain(res.status, await errorOf(res))}`);
+  const id = (await res.json()).id;
+  if (!id) die("Submit returned no task id.");
+  console.log(`task ${id} submitted. If this stops, resume with: node haryai.mjs video --task ${id}`);
+  return id;
 }
 
 // ---- main ---------------------------------------------------------------------
@@ -368,7 +408,7 @@ if (cmd === "models") {
   if (o.json) console.log(JSON.stringify(ms, null, 2));
   else
     for (const m of ms)
-      console.log(`${m.kind}  ${m.id}  ${m.name}, ${m.discountPercent}% off the official price\n  best for: ${m.bestFor}${m.note ? `\n  note: ${m.note}` : ""}\n  price: ${priceLine(m)}${m.sizes ? `\n  sizes: ${m.sizes.join(", ")}` : ""}${m.resolutions ? `\n  resolutions: ${m.resolutions.join(", ")}, ${m.seconds.min}-${m.seconds.max} s` : ""}`);
+      console.log(`${m.kind}  ${m.id}  ${m.name}, ${m.discountPercent}% off the official price\n  best for: ${m.bestFor}${m.note ? `\n  note: ${m.note}` : ""}\n  price: ${priceLine(m)}${m.sizes ? `\n  sizes: ${m.sizes.join(", ")}` : ""}${m.resolutions ? `\n  resolutions: ${m.resolutions.join(", ")}, ${m.seconds.min}-${m.seconds.max} s${m.draft ? ", Draft mode (--draft)" : ""}` : ""}`);
 } else if (cmd === "quote") {
   const kind = pos[0];
   console.log(quoteLine(findModel(cat, o.model, kind), o));

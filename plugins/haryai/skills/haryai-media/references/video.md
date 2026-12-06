@@ -7,6 +7,7 @@ Read the model list first (`haryai.mjs models --kind video`): it gives each vide
 Which of these saves money depends on the job (SKILL.md, step 3); none is a rule.
 
 - **A still first.** A still costs cents and a clip much more. When the look of a person, product or scene isn't settled, make the first frame as an image in the clip's ratio, get a yes on it, then make the video with `--first <that image>` (`--last` works the same way). When the look is already settled, skip it.
+- **Draft mode.** On a model that has it, `--draft` makes a 480p draft of the real model at the 480p price, and `--final <task id>` turns the one the user picks into the 1080p final. Unlike a cheaper model, the draft shows the model's own look. It doesn't make the final cheaper; it makes the takes the user rejects cheaper, so it's worth it when a shot may take several tries.
 - **A cheaper draft.** The cheaper video model at a low resolution shows motion and timing for a fraction of the price. It's worth it when those are in doubt; it won't show how the full model renders the look, so it doesn't replace a final.
 - **Shorter clips.** Price is per second: make the length the use needs, and chain short clips (below) rather than redo a long one.
 - **The right resolution.** 720p fits most screens and posts; 1080p only when the use needs it.

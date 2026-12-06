@@ -59,6 +59,7 @@ node <this skill>/scripts/haryai.mjs video --model <id> --prompt "..." --seconds
 ```
 
 - `--ref` passes reference images (a person or product to keep, or the image to edit).
+- `--draft` (models whose list entry says Draft mode) makes a 480p draft at the 480p price; `video --final <draft task id>` then makes its 1080p final with the same prompt, references, length and ratio. The final looks like the draft but isn't frame for frame the same. Quote the final before running it.
 - A video is a task: the script waits and saves the mp4. If it stops, resume with `video --task <id>`; don't submit again.
 - "Balance too low" means the user tops up on https://haryai.com/en/dashboard.
 
