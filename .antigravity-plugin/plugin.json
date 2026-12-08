@@ -1,0 +1,28 @@
+{
+  "name": "haryai",
+  "displayName": "HaryAI",
+  "description": "Make images and videos and run chat-model work through HaryAI, below official prices. Picks what does the job for the least money and asks before spending.",
+  "version": "0.6.0",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "HaryAI (JustOG, Inc.)",
+    "url": "https://haryai.com"
+  },
+  "homepage": "https://haryai.com",
+  "license": "MIT",
+  "keywords": [
+    "images",
+    "video",
+    "image generation",
+    "video generation",
+    "seedance",
+    "nano banana",
+    "deepseek",
+    "cheaper models"
+  ],
+  "suggestedPrompts": [
+    "Make an app icon and favicons for this project",
+    "Make the share card for the home page",
+    "Quote translating these docs with a cheaper model"
+  ]
+}

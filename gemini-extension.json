@@ -1,0 +1,13 @@
+{
+  "name": "haryai",
+  "version": "0.6.0",
+  "description": "Make images and videos and run chat-model work through HaryAI, below official prices. Picks what does the job for the least money and asks before spending.",
+  "settings": [
+    {
+      "name": "HaryAI API key",
+      "description": "Your key from https://haryai.com/en/dashboard. The skills also read it from ~/.haryai/key.",
+      "envVar": "HARYAI_KEY",
+      "sensitive": true
+    }
+  ]
+}

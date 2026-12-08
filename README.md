@@ -1,6 +1,6 @@
-# HaryAI plugins for Claude Code and Codex
+# HaryAI plugin for Claude Code, Codex, Gemini CLI, Antigravity, Grok Build and Devin
 
-The `haryai` plugin lets Claude Code or Codex make images and videos, and run chat models, through [HaryAI](https://haryai.com/en?utm_source=github&utm_medium=readme&utm_campaign=plugins), the model store for builders, AI filmmakers and dreamers, with video, image and chat models below their official prices.
+The `haryai` plugin lets your coding agent make images and videos, and run chat models, through [HaryAI](https://haryai.com/en?utm_source=github&utm_medium=readme&utm_campaign=plugins), the model store for builders, AI filmmakers and dreamers, with video, image and chat models below their official prices.
 
 It has two skills: `haryai-media` for images and video, and `haryai-models` for text work on cheaper chat models. For every job the agent reads the models on sale and works out what gets you a result you accept for the least money in total: a clear brief is made once, a vague one may start with cheap variants, and a job that a cheaper model would get wrong goes to one that gets it right first time. It shows the price and what it saves against the official price, and spends nothing until you say yes.
 
@@ -31,6 +31,24 @@ codex plugin marketplace add haryai-com/plugins
 codex plugin add haryai@haryai
 ```
 
+Gemini CLI (asks for your key on install):
+
+```sh
+gemini extensions install https://github.com/haryai-com/plugins
+```
+
+Antigravity:
+
+```sh
+agy plugin install https://github.com/haryai-com/plugins
+```
+
+Grok Build (Cursor): clone the repo into `~/.cursor/plugins/local/haryai` and reload the window (a team admin can also import `https://github.com/haryai-com/plugins` under Dashboard, Plugins & MCPs).
+
+Devin: Customize, Plugins, Add plugin, From repository, with `https://github.com/haryai-com/plugins`; then save the key as a secret named `HARYAI_KEY`.
+
+Any other agent that loads skills: copy the two folders in `skills/` to where it reads skills from.
+
 Then give it your key. You can get one on your [HaryAI account page](https://haryai.com/en/dashboard?utm_source=github&utm_medium=readme&utm_campaign=plugins), which also has a prompt that installs the plugin and stores the key for your agent; a verified new account comes with a small balance to try it. The skills read the key from the environment variable `HARYAI_KEY`, or else from the file `~/.haryai/key`. Desktop apps don't read your shell profile, so keep it where your agent keeps settings (Codex: `[shell_environment_policy.set]` in `~/.codex/config.toml`; Claude Code: `env` in `~/.claude/settings.json`) or in that file.
 
 It needs Node 18 or later and has no other dependencies. To resize images it uses `sips` (macOS), ImageMagick or ffmpeg, whichever is installed.
@@ -53,7 +71,7 @@ The agent replies with its choice and a quote, for example *"Nano Banana 2.1 for
 ```sh
 node dev/mock-gateway.mjs
 export HARYAI_BASE_URL=http://localhost:8787 HARYAI_KEY=mock HARYAI_POLL_SECONDS=1
-claude --plugin-dir ./plugins/haryai     # or install it in Codex as above
+claude --plugin-dir .     # or install it in another agent as above
 ```
 
 Add `--dry-run` to any `haryai.mjs image` or `video` command to print the quote and the exact request without sending it.
@@ -62,15 +80,18 @@ Add `--dry-run` to any `haryai.mjs image` or `video` command to print the quote 
 
 ```
 .claude-plugin/marketplace.json        Claude Code marketplace
+.claude-plugin/plugin.json             Claude Code manifest (Devin reads it too)
 .agents/plugins/marketplace.json       Codex marketplace
-plugins/haryai/
-  .claude-plugin/plugin.json           Claude Code manifest
-  .codex-plugin/plugin.json            Codex manifest
-  skills/haryai-media/SKILL.md                 images and video: choose, quote, ask, make, remember
-  skills/haryai-media/scripts/haryai.mjs       models, quote, image, video, notes, note
-  skills/haryai-media/references/assets.md     sizes, kinds of model, where files go
-  skills/haryai-media/references/video.md      ways to spend less, prompts, chaining clips
-  skills/haryai-models/SKILL.md                text work on cheaper chat models, code that calls them
+.codex-plugin/plugin.json              Codex manifest
+gemini-extension.json                  Gemini CLI extension
+.antigravity-plugin/plugin.json        Antigravity manifest
+.cursor-plugin/plugin.json             Grok Build (Cursor) manifest
+assets/logo.png
+skills/haryai-media/SKILL.md                 images and video: choose, quote, ask, make, remember
+skills/haryai-media/scripts/haryai.mjs       models, quote, image, video, notes, note
+skills/haryai-media/references/assets.md     sizes, kinds of model, where files go
+skills/haryai-media/references/video.md      ways to spend less, prompts, chaining clips
+skills/haryai-models/SKILL.md                text work on cheaper chat models, code that calls them
 dev/mock-gateway.mjs                   fake gateway for testing
 ```
 
