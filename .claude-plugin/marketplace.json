@@ -5,7 +5,7 @@
     "email": "support@haryai.com"
   },
   "metadata": {
-    "description": "HaryAI plugins for Claude Code: images, video and chat models below their official prices."
+    "description": "HaryAI plugins for Claude Code: video, image and chat models below their official prices."
   },
   "plugins": [
     {

@@ -1,6 +1,6 @@
 # HaryAI plugins for Claude Code and Codex
 
-The `haryai` plugin lets Claude Code or Codex make images and videos, and run chat models, through [HaryAI](https://haryai.com/en?utm_source=github&utm_medium=readme&utm_campaign=plugins), where one API key covers image, video and chat models below their official prices.
+The `haryai` plugin lets Claude Code or Codex make images and videos, and run chat models, through [HaryAI](https://haryai.com/en?utm_source=github&utm_medium=readme&utm_campaign=plugins), the model store for builders, AI filmmakers and dreamers, with video, image and chat models below their official prices.
 
 It has two skills: `haryai-media` for images and video, and `haryai-models` for text work on cheaper chat models. For every job the agent reads the models on sale and works out what gets you a result you accept for the least money in total: a clear brief is made once, a vague one may start with cheap variants, and a job that a cheaper model would get wrong goes to one that gets it right first time. It shows the price and what it saves against the official price, and spends nothing until you say yes.
 
