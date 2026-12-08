@@ -332,22 +332,41 @@ async function video(cat) {
     const { ours, what } = quote(m, { seconds, resolution });
     made = { kind: "video", model: m.id, seconds, what, cost: ours, prompt: o.prompt };
     if ((o.first || o.last) && o.ref.length) die("Use either --first/--last or --ref in one video, not both.");
-    const content = [{ type: "text", text: o.prompt }];
-    if (o.first) content.push({ type: "image_url", image_url: { url: await dataUrl(o.first) }, role: "first_frame" });
-    if (o.last) content.push({ type: "image_url", image_url: { url: await dataUrl(o.last) }, role: "last_frame" });
-    for (const r of o.ref) content.push({ type: "image_url", image_url: { url: await dataUrl(r) }, role: "reference_image" });
-    // Always send the duration: without it the longest clip is held from the balance.
-    const body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: !!o.audio, ...(o.draft ? { draft: true } : {}) };
+    made.api = apiOf(m);
+    let body;
+    if (made.api === "dashscope") {
+      // Alibaba's own format (HappyWan): media in input, settings in parameters.
+      const media = [];
+      if (o.first) media.push({ type: "first_frame", url: await dataUrl(o.first) });
+      if (o.last) media.push({ type: "last_frame", url: await dataUrl(o.last) });
+      for (const r of o.ref) media.push({ type: "reference_image", url: await dataUrl(r) });
+      const frames = o.first || o.last;
+      body = {
+        model: m.id,
+        input: { prompt: o.prompt, ...(media.length ? { media } : {}) },
+        parameters: { duration: seconds, resolution: resolution.toUpperCase(), ratio: frames ? "adaptive" : o.ratio || "16:9", audio: !!o.audio },
+      };
+    } else {
+      const content = [{ type: "text", text: o.prompt }];
+      if (o.first) content.push({ type: "image_url", image_url: { url: await dataUrl(o.first) }, role: "first_frame" });
+      if (o.last) content.push({ type: "image_url", image_url: { url: await dataUrl(o.last) }, role: "last_frame" });
+      for (const r of o.ref) content.push({ type: "image_url", image_url: { url: await dataUrl(r) }, role: "reference_image" });
+      // Always send the duration: without it the longest clip is held from the balance.
+      body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: !!o.audio, ...(o.draft ? { draft: true } : {}) };
+    }
     if (o.draft) made.what += ", a draft";
-    id = await submit(cat, body);
+    id = await submit(cat, body, made.api);
     made.task = id;
   }
+  // A resumed task: its API from this computer's history, else ModelArk's.
+  if (o.task) made.api = ((await lines(HISTORY, 500)).reverse().find((h) => h.task === o.task) || {}).api || "ark";
   if (!id) return;
   let task;
   for (;;) {
-    const { res, body } = await getJSON(`${base(cat)}/api/v3/contents/generations/tasks/${id}`);
+    const dashscope = made.api === "dashscope";
+    const { res, body } = await getJSON(dashscope ? `${base(cat)}/api/v1/tasks/${id}` : `${base(cat)}/api/v3/contents/generations/tasks/${id}`);
     if (!res.ok) die(`Query failed (${res.status}): ${JSON.stringify(body)}`);
-    task = body;
+    task = dashscope ? fromDashScope(body) : body;
     if (task.status === "succeeded" || task.status === "failed") break;
     process.stdout.write(`${task.status} `);
     await sleep(Number(process.env.HARYAI_POLL_SECONDS || 10));
@@ -373,16 +392,30 @@ async function video(cat) {
   await append(HISTORY, { ...made, files: [file], dir: process.cwd() });
 }
 
+/** How a video model is called: its catalog card's `api`, ModelArk's by default. */
+const apiOf = (m) => m.api || "ark";
+
+/** A DashScope task (HappyWan) in ModelArk's shape. */
+function fromDashScope(d) {
+  const t = d.output || {};
+  if (t.task_status === "SUCCEEDED") return { status: "succeeded", content: { video_url: t.video_url } };
+  if (["FAILED", "CANCELED", "UNKNOWN"].includes(t.task_status)) return { status: "failed", error: { code: t.code, message: t.message || t.task_status } };
+  return { status: (t.task_status || "running").toLowerCase() };
+}
+
 /** Submits a video task and returns its id (nothing with --dry-run). */
-async function submit(cat, body) {
-  const url = `${base(cat)}/api/v3/contents/generations/tasks`;
+async function submit(cat, body, api = "ark") {
+  const dashscope = api === "dashscope";
+  const url = dashscope ? `${base(cat)}/api/v1/services/aigc/video-generation/video-synthesis` : `${base(cat)}/api/v3/contents/generations/tasks`;
   if (o["dry-run"]) {
     console.log(`dry run, nothing sent:\nPOST ${url}\n${shown(body)}`);
     return undefined;
   }
-  const res = await fetch(url, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const headers = { ...auth(), "Content-Type": "application/json", ...(dashscope ? { "X-DashScope-Async": "enable" } : {}) };
+  const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
   if (!res.ok) die(`Submit failed (${res.status}): ${explain(res.status, await errorOf(res))}`);
-  const id = (await res.json()).id;
+  const reply = await res.json();
+  const id = dashscope ? reply.output?.task_id : reply.id;
   if (!id) die("Submit returned no task id.");
   console.log(`task ${id} submitted. If this stops, resume with: node haryai.mjs video --task ${id}`);
   return id;
