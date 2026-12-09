@@ -54,7 +54,7 @@ Ask before spending, with the quote and the other reasonable choices and their p
 ## 5. Make it
 
 ```sh
-node <this skill>/scripts/haryai.mjs image --model <id> --prompt "..." --size 2K --aspect 16:9 [--n 2] [--ref photo.png] --out path/to/file.png
+node <this skill>/scripts/haryai.mjs image --model <id> --prompt "..." --size 2K --aspect 16:9 [--n 2] [--ref photo.png] [--quality low|medium|high] --out path/to/file.png
 node <this skill>/scripts/haryai.mjs video --model <id> --prompt "..." --seconds 5 --resolution 720p --ratio 16:9 [--audio] [--first frame.png] [--last frame.png] [--ref image.png] --out path/to/dir
 ```
 

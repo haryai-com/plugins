@@ -6,7 +6,7 @@
 //   node haryai.mjs quote image --model <id> [--size 2K] [--n 1] [--refs 0]
 //   node haryai.mjs quote video --model <id> --seconds 5 --resolution 720p
 //   node haryai.mjs quote chat  --model <id> --input-tokens 100000 --output-tokens 20000
-//   node haryai.mjs image --model <id> --prompt "..." [--size 2K] [--aspect 16:9] [--n 1] [--ref img]... [--out file.png]
+//   node haryai.mjs image --model <id> --prompt "..." [--size 2K] [--aspect 16:9] [--n 1] [--ref img]... [--quality high] [--out file.png]
 //   node haryai.mjs video --model <id> --prompt "..." [--seconds 5] [--resolution 720p] [--ratio 16:9]
 //                         [--audio] [--first img] [--last img] [--ref img]... [--draft] [--out dir]
 //   node haryai.mjs video --final <draft task id> [--out dir]   the 1080p final of a draft
@@ -31,7 +31,7 @@ import { dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const VERSION = "0.4.0";
+const VERSION = "0.6.1";
 const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
 const CLIENT = `haryai-skill/${VERSION}`;
 
@@ -206,6 +206,19 @@ async function saveImage(item, file) {
 /** A tier and an aspect ratio as WIDTHxHEIGHT with the tier's pixel count
  *  (multiples of 16), for models whose `size` takes explicit pixels. */
 const TIER_PIXELS = { "1K": 1024 * 1024, "1.5K": 1872 * 1248, "2K": 2048 * 2048, "4K": 4096 * 4096 };
+/** OpenAI's own Images API (dialect "openai"): about the tier's area, no
+ *  side over 3840, multiples of 16. */
+const OPENAI_PIXELS = { "1K": 1024 * 1024, "2K": 2048 * 2048, "4K": 3840 * 2160 };
+function openaiPixels(size, aspect) {
+  const [a, b] = aspect.split(":").map(Number);
+  let w = Math.sqrt(((OPENAI_PIXELS[size] || OPENAI_PIXELS["1K"]) * a) / b);
+  let h = (w * b) / a;
+  const over = Math.max(w, h) / 3840;
+  if (over > 1) { w /= over; h /= over; }
+  const r16 = (x) => Math.max(16, Math.floor(x / 16) * 16);
+  return `${r16(w)}x${r16(h)}`;
+}
+
 function pixels(size, aspect) {
   const [a, b] = aspect.split(":").map(Number);
   const area = TIER_PIXELS[size];
@@ -232,6 +245,24 @@ async function image(cat) {
     body = { model: m.id, prompt: o.prompt, size: o.aspect ? pixels(size, aspect) : size, n, response_format: "b64_json", ...(refs.length ? { image: refs } : {}) };
     url = `${base(cat)}/v1/images/generations`;
     init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  } else if (m.dialect === "openai") {
+    // OpenAI's Images API: pixels and quality; references go to edits as
+    // image[] files. The catalog's price is a high-quality image.
+    const fields = { model: m.id, prompt: o.prompt, size: openaiPixels(size, aspect), quality: o.quality || "high", n };
+    body = refs.length ? { ...fields, "image[]": o.ref } : fields;
+    if (refs.length) {
+      url = `${base(cat)}/v1/images/edits`;
+      const form = new FormData();
+      for (const [k, v] of Object.entries(fields)) form.append(k, String(v));
+      for (const src of o.ref) {
+        const buf = /^(https?):/.test(src) ? Buffer.from(await (await fetch(src)).arrayBuffer()) : await readFile(src);
+        form.append("image[]", new Blob([buf], { type: mimeOf(src) }), src.split("/").pop());
+      }
+      init = { method: "POST", body: form };
+    } else {
+      url = `${base(cat)}/v1/images/generations`;
+      init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) };
+    }
   } else if (refs.length) {
     // References go to the edits endpoint as files.
     body = { model: m.id, prompt: o.prompt, aspect_ratio: aspect, image_size: size, image: o.ref };
@@ -258,7 +289,7 @@ async function image(cat) {
   const out = o.out || "haryai-image.png";
   const files = [];
   // Models that take one image per request are called n times.
-  const calls = m.dialect === "size" ? 1 : n;
+  const calls = m.dialect === "size" || m.dialect === "openai" ? 1 : n;
   for (let c = 0; c < calls; c++) {
     const res = await fetch(url, { ...init, headers: { ...(init.headers || {}), ...auth() } });
     if (!res.ok) die(`Image failed (${res.status}): ${explain(res.status, await errorOf(res))}. A failed request isn't charged.`);
