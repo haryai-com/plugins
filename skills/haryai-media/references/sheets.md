@@ -40,7 +40,7 @@ If something is wrong, edit the sheet: pass it with `--ref` and name the panel a
 
 ## Use them in the video prompt
 
-Pass the sheets of everyone and everything in the shot with `--ref`, in order (Seedance takes up to nine images), and in the prompt name each one's job by its number:
+Pass the sheets of everyone and everything in the shot with `--ref`, in order (as many as the model's reference limit in the catalog), and in the prompt name each one's job by its number:
 
 > 图1 作为江流的视觉锚定，酒红皮革背心、米色宽袖衬衫、黑色面板脸严格按此图渲染，本段他平躺在甲板上，仅在镜头1出现。
 > 图2 作为飞船甲板的视觉锚定，木质甲板、青铜船舵严格按此图渲染。
