@@ -9,6 +9,7 @@ It has two skills: `haryai-media` for images and video, and `haryai-models` for 
 - **Project assets.** App icons and favicons, social share cards (Open Graph), hero and product images, illustrations and posters. It generates one master image per asset and cuts it locally into every size the project needs. Then it puts the files where the framework expects them (Next.js, Vite, Astro, iOS, Android, Chrome extensions).
 - **Image edits.** It changes an existing image from a description, or keeps a person or a product from a reference photo.
 - **Video.** Clips from a prompt, a first and last frame, or reference images. When the look isn't settled it can make a still first; when it is, it goes straight to the clip.
+- **Character sheets (人设图).** One photo or description made into the four-panel sheet short-drama makers give Seedance (face front, profile, body, back), checked panel by panel, then cited in each shot's prompt so the cast stays the same. How it works: [haryai.com/en/ai-character-sheet](https://haryai.com/en/ai-character-sheet).
 - **Cheaper text work.** It quotes and runs large batches (translating, summarising, tagging many files) on a cheaper chat model.
 - **Code that calls a model.** It writes code against HaryAI's OpenAI- and Anthropic-compatible API.
 - **Your habits.** It notes what you pick and reject, and how much it may spend without asking, in `~/.haryai` on your computer, and follows that next time. `haryai.mjs notes --clear` forgets it.
