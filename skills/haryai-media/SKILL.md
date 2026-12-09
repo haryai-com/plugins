@@ -1,6 +1,6 @@
 ---
 name: haryai-media
-description: Make and edit images and videos through HaryAI (Seedance, Nano Banana, Seedream and more, below their official prices), choosing the model and settings that get this user an accepted result for the least money, and asking before spending. Use when the user or the project needs a bitmap image or a video clip (an app icon, favicon, share card, hero or product image, illustration, poster, ad or product clip, a video from a still, effects on footage) or wants an existing image edited. Not for visuals better built as code (HTML/CSS/SVG/canvas animation, UI mockups, charts), or when an existing asset already does the job.
+description: Make and edit images and videos through HaryAI (Seedance, Nano Banana, GPT-Image, Seedream and more, below their official prices), choosing the model and settings that get this user an accepted result for the least money, and asking before spending. Use when the user or the project needs a bitmap image or a video clip (an app icon, favicon, share card, hero or product image, illustration, poster, ad or product clip, a video from a still, effects on footage) or wants an existing image edited. Not for visuals better built as code (HTML/CSS/SVG/canvas animation, UI mockups, charts), or when an existing asset already does the job.
 ---
 
 # HaryAI media
@@ -39,6 +39,7 @@ The cheapest choice is the one that gets this user a result they accept for the 
 - Where will it be used? Size and resolution to fit that use (a favicon, a social post, a 4K screen), no more.
 - What does it have to match? Assets in one set (an icon and its favicons, a series of shots) cost less made from one source image than made separately and redone to match.
 - Is there a way that costs nothing? Code, a file already in the project, an image tool the user already pays for in this app. Any of these is an option to put next to ours; pick what fits the job best.
+- In Codex running on HaryAI, Codex's own image tool is turned off (it would call a model HaryAI doesn't serve): make images here. The GPT-Image models in the list are OpenAI's own Images API, so a picture comes out as it would calling OpenAI directly.
 
 Say the choice in one line: what you'll use, why it fits, the price and what it saves against the official price.
 
