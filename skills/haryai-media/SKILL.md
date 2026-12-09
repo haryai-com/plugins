@@ -56,11 +56,11 @@ Ask before spending, with the quote and the other reasonable choices and their p
 
 ```sh
 node <this skill>/scripts/haryai.mjs image --model <id> --prompt "..." --size 2K --aspect 16:9 [--n 2] [--ref photo.png] [--quality low|medium|high] --out path/to/file.png
-node <this skill>/scripts/haryai.mjs video --model <id> --prompt "..." --seconds 5 --resolution 720p --ratio 16:9 [--audio] [--first frame.png] [--last frame.png] [--ref image.png] --out path/to/dir
+node <this skill>/scripts/haryai.mjs video --model <id> --prompt "..." --seconds 5 --resolution 720p --ratio 16:9 [--audio] [--first frame.png] [--last frame.png] [--ref image.png] [--ref-video clip.mp4] [--ref-audio line.wav] [--last-frame] --out path/to/dir
 ```
 
 - An image can take a few minutes and a video longer. Run the command in the background (or with the longest timeout your tool allows) and wait for it to end. Never send the same request again while one is running: each one is charged.
-- `--ref` passes reference images (a person or product to keep, or the image to edit).
+- `--ref` passes reference images (a person or product to keep, or the image to edit); for a video also `--ref-video` and `--ref-audio` (references/video.md). `--last-frame` saves the clip's last frame to start the next one.
 - `--draft` (models whose list entry says Draft mode) makes a 480p draft at the 480p price; `video --final <draft task id>` then makes its 1080p final with the same prompt, references, length and ratio. The final looks like the draft but isn't frame for frame the same. Quote the final before running it.
 - A video is a task: the script waits and saves the mp4. If it stops, resume with `video --task <id>`; don't submit again.
 - "Balance too low" means the user tops up on https://haryai.com/en/dashboard.

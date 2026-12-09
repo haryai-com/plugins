@@ -8,7 +8,8 @@
 //   node haryai.mjs quote chat  --model <id> --input-tokens 100000 --output-tokens 20000
 //   node haryai.mjs image --model <id> --prompt "..." [--size 2K] [--aspect 16:9] [--n 1] [--ref img]... [--quality high] [--out file.png]
 //   node haryai.mjs video --model <id> --prompt "..." [--seconds 5] [--resolution 720p] [--ratio 16:9]
-//                         [--audio] [--first img] [--last img] [--ref img]... [--draft] [--out dir]
+//                         [--audio] [--first img] [--last img] [--ref img]... [--ref-video file]... [--ref-audio file]...
+//                         [--last-frame] [--draft] [--out dir]
 //   node haryai.mjs video --final <draft task id> [--out dir]   the 1080p final of a draft
 //   node haryai.mjs video --task <id> [--out dir]          resume a submitted video
 //   node haryai.mjs notes [--clear]                          what this user chose before
@@ -24,6 +25,7 @@
 // the agent was told to remember about this user's choices; history.jsonl
 // gets a line for every image or video made. Both stay on this computer.
 
+import { execFileSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -31,7 +33,7 @@ import { dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
 const CLIENT = `haryai-skill/${VERSION}`;
 
@@ -40,11 +42,11 @@ const CLIENT = `haryai-skill/${VERSION}`;
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const pos = [];
-const o = { ref: [] };
+const o = { ref: [], "ref-video": [], "ref-audio": [] };
 for (let i = 1; i < argv.length; i++) {
   const a = argv[i];
-  if (["--json", "--audio", "--dry-run", "--yes", "--draft"].includes(a)) o[a.slice(2)] = true;
-  else if (a === "--ref") o.ref.push(argv[++i]);
+  if (["--json", "--audio", "--dry-run", "--yes", "--draft", "--last-frame"].includes(a)) o[a.slice(2)] = true;
+  else if (["--ref", "--ref-video", "--ref-audio"].includes(a)) o[a.slice(2)].push(argv[++i]);
   else if (a.startsWith("--")) o[a.slice(2)] = argv[++i];
   else pos.push(a);
 }
@@ -136,7 +138,16 @@ function quote(m, q) {
     if (!m.price.perSecond[res]) die(`${m.name} resolutions: ${m.resolutions.join(", ")}`);
     const s = Number(q.seconds || 5);
     if (s < m.seconds.min || s > m.seconds.max) die(`Seconds run from ${m.seconds.min} to ${m.seconds.max}.`);
-    return { ours: m.price.perSecond[res] * s, official: m.officialPrice.perSecond[res] * s, what: `${s} s at ${res}` };
+    const v = Number(q.refVideoSeconds || 0);
+    if (!v) return { ours: m.price.perSecond[res] * s, official: m.officialPrice.perSecond[res] * s, what: `${s} s at ${res}` };
+    // A reference video is billed too: per second on a per-second model;
+    // on a token-billed one, input and output seconds at the reference-video
+    // token price (https://haryai.com/docs/video.md).
+    const b = m.billing;
+    const tokens = b?.officialPerMillionTokens?.[res]?.withRef && b.tokensPerSecond?.[res];
+    const official = tokens ? ((v + s) * b.tokensPerSecond[res] * b.officialPerMillionTokens[res].withRef) / 1e6 : m.officialPrice.perSecond[res] * (v + s);
+    const share = m.price.perSecond[res] / m.officialPrice.perSecond[res];
+    return { ours: official * share, official, what: `${s} s at ${res} with ${v} s of reference video` };
   }
   const i = Number(q["input-tokens"] || 0);
   const out = Number(q["output-tokens"] || 0);
@@ -166,7 +177,7 @@ function auth() {
   return { Authorization: `Bearer ${KEY}`, "User-Agent": CLIENT, "X-HaryAI-Client": CLIENT };
 }
 
-const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif" };
+const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".mov": "video/quicktime", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4" };
 const mimeOf = (f) => MIME[extname(f).toLowerCase()] || "image/png";
 
 async function dataUrl(src) {
@@ -361,10 +372,16 @@ async function video(cat) {
     if (o.draft && m.draft === false) die(`${m.name} has no Draft mode; the models that do say so in: node haryai.mjs models --kind video`);
     // A draft is 480p.
     const resolution = o.draft ? "480p" : o.resolution || (m.resolutions.includes("720p") ? "720p" : m.resolutions[0]);
-    console.log(quoteLine(m, { seconds, resolution }));
-    const { ours, what } = quote(m, { seconds, resolution });
+    const refs = { image: o.ref.length, video: o["ref-video"].length, audio: o["ref-audio"].length };
+    for (const [k, n] of Object.entries(refs)) {
+      const max = m.references?.[k];
+      if (n && max !== undefined && n > max) die(`${m.name} takes up to ${max} reference ${k}${max === 1 ? "" : "s"}.`);
+    }
+    if ((o.first || o.last) && (refs.image || refs.video || refs.audio)) die("Use either --first/--last or references (--ref, --ref-video, --ref-audio) in one video, not both.");
+    const refVideoSeconds = refs.video ? await mediaSeconds(o["ref-video"], m) : 0;
+    console.log(quoteLine(m, { seconds, resolution, refVideoSeconds }));
+    const { ours, what } = quote(m, { seconds, resolution, refVideoSeconds });
     made = { kind: "video", model: m.id, seconds, what, cost: ours, prompt: o.prompt };
-    if ((o.first || o.last) && o.ref.length) die("Use either --first/--last or --ref in one video, not both.");
     made.api = apiOf(m);
     let body;
     if (made.api === "dashscope") {
@@ -373,6 +390,8 @@ async function video(cat) {
       if (o.first) media.push({ type: "first_frame", url: await dataUrl(o.first) });
       if (o.last) media.push({ type: "last_frame", url: await dataUrl(o.last) });
       for (const r of o.ref) media.push({ type: "reference_image", url: await dataUrl(r) });
+      for (const r of o["ref-video"]) media.push({ type: "reference_video", url: await dataUrl(r) });
+      for (const r of o["ref-audio"]) media.push({ type: "reference_audio", url: await dataUrl(r) });
       const frames = o.first || o.last;
       body = {
         model: m.id,
@@ -384,8 +403,10 @@ async function video(cat) {
       if (o.first) content.push({ type: "image_url", image_url: { url: await dataUrl(o.first) }, role: "first_frame" });
       if (o.last) content.push({ type: "image_url", image_url: { url: await dataUrl(o.last) }, role: "last_frame" });
       for (const r of o.ref) content.push({ type: "image_url", image_url: { url: await dataUrl(r) }, role: "reference_image" });
+      for (const r of o["ref-video"]) content.push({ type: "video_url", video_url: { url: await dataUrl(r) }, role: "reference_video" });
+      for (const r of o["ref-audio"]) content.push({ type: "audio_url", audio_url: { url: await dataUrl(r) }, role: "reference_audio" });
       // Always send the duration: without it the longest clip is held from the balance.
-      body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: !!o.audio, ...(o.draft ? { draft: true } : {}) };
+      body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: !!o.audio, ...(o.draft ? { draft: true } : {}), ...(o["last-frame"] ? { return_last_frame: true } : {}) };
     }
     if (o.draft) made.what += ", a draft";
     id = await submit(cat, body, made.api);
@@ -421,8 +442,35 @@ async function video(cat) {
     }
   }
   console.log(`saved ${file}`);
+  const files = [file];
+  if (task.content.last_frame_url) {
+    const last = join(dir, `${id}-last.png`);
+    const r = await fetch(task.content.last_frame_url);
+    if (r.ok) {
+      await writeFile(last, Buffer.from(await r.arrayBuffer()));
+      files.push(last);
+      console.log(`saved ${last} (the last frame: --first ${last} starts the next clip here)`);
+    }
+  }
   if (o.draft) console.log(`This is a 480p draft. For its 1080p final: node haryai.mjs video --final ${id}`);
-  await append(HISTORY, { ...made, files: [file], dir: process.cwd() });
+  await append(HISTORY, { ...made, files, dir: process.cwd() });
+}
+
+/** Seconds of the reference videos, for the quote: ffprobe when it's
+ *  installed, else the model's limit (the most it can cost). */
+async function mediaSeconds(srcs, m) {
+  let total = 0;
+  for (const src of srcs) {
+    try {
+      const out = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src], { encoding: "utf8" });
+      total += Number(out.trim()) || 0;
+    } catch {
+      const max = m.references?.seconds || 0;
+      console.log(`(no ffprobe to measure ${src}: quoting ${max} s of reference video, the most ${m.name} takes)`);
+      return max;
+    }
+  }
+  return Math.ceil(total);
 }
 
 /** How a video model is called: its catalog card's `api`, ModelArk's by default. */
