@@ -1,6 +1,6 @@
 {
   "name": "haryai",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "description": "Make images and videos and run chat-model work through HaryAI, below official prices. Picks what does the job for the least money and asks before spending.",
   "settings": [
     {

@@ -31,7 +31,7 @@ import { dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const VERSION = "0.6.2";
+const VERSION = "0.7.0";
 const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
 const CLIENT = `haryai-skill/${VERSION}`;
 
@@ -291,8 +291,10 @@ async function image(cat) {
   // Models that take one image per request are called n times.
   const calls = m.dialect === "size" || m.dialect === "openai" ? 1 : n;
   for (let c = 0; c < calls; c++) {
+    console.log("sent; an image takes from 20 seconds to a few minutes");
     const res = await fetch(url, { ...init, headers: { ...(init.headers || {}), ...auth() } });
     if (!res.ok) die(`Image failed (${res.status}): ${explain(res.status, await errorOf(res))}. A failed request isn't charged.`);
+    console.log("made; downloading it");
     const reply = await res.json();
     for (const item of reply.data || []) {
       const i = files.length;

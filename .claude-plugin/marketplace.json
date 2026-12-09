@@ -12,7 +12,7 @@
       "name": "haryai",
       "source": "./",
       "description": "Makes images and videos and runs chat-model work through HaryAI, choosing for each job what gets an accepted result for the least money, quoting the saving against the official price and asking before spending. Remembers what each user chose.",
-      "version": "0.6.2",
+      "version": "0.7.0",
       "category": "productivity"
     }
   ]

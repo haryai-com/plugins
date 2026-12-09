@@ -1,6 +1,6 @@
 ---
 name: haryai-media
-description: Make and edit images and videos through HaryAI (Seedance, Nano Banana, GPT-Image, Seedream and more, below their official prices), choosing the model and settings that get this user an accepted result for the least money, and asking before spending. Use when the user or the project needs a bitmap image or a video clip (an app icon, favicon, share card, hero or product image, illustration, poster, ad or product clip, a video from a still, effects on footage) or wants an existing image edited. Not for visuals better built as code (HTML/CSS/SVG/canvas animation, UI mockups, charts), or when an existing asset already does the job.
+description: Make and edit images and videos through HaryAI (Seedance, Nano Banana, GPT-Image, Seedream and more, below their official prices), choosing the model and settings that get this user an accepted result for the least money, and asking before spending. Use when the user or the project needs a bitmap image or a video clip (an app icon, favicon, share card, hero or product image, illustration, poster, ad or product clip, a video from a still, effects on footage, 人设图, 三视图 and 色卡 (character sheets, turnarounds, product multi-angle views) that keep a character, place or product the same across shots) or wants an existing image edited. Not for visuals better built as code (HTML/CSS/SVG/canvas animation, UI mockups, charts), or when an existing asset already does the job.
 ---
 
 # HaryAI media
@@ -59,12 +59,13 @@ node <this skill>/scripts/haryai.mjs image --model <id> --prompt "..." --size 2K
 node <this skill>/scripts/haryai.mjs video --model <id> --prompt "..." --seconds 5 --resolution 720p --ratio 16:9 [--audio] [--first frame.png] [--last frame.png] [--ref image.png] --out path/to/dir
 ```
 
+- An image can take a few minutes and a video longer. Run the command in the background (or with the longest timeout your tool allows) and wait for it to end. Never send the same request again while one is running: each one is charged.
 - `--ref` passes reference images (a person or product to keep, or the image to edit).
 - `--draft` (models whose list entry says Draft mode) makes a 480p draft at the 480p price; `video --final <draft task id>` then makes its 1080p final with the same prompt, references, length and ratio. The final looks like the draft but isn't frame for frame the same. Quote the final before running it.
 - A video is a task: the script waits and saves the mp4. If it stops, resume with `video --task <id>`; don't submit again.
 - "Balance too low" means the user tops up on https://haryai.com/en/dashboard.
 
-For project assets read `references/assets.md` first; for video, `references/video.md`.
+For project assets read `references/assets.md` first; for video, `references/video.md`; for 人设图, 三视图 and other reference sheets, and how to cite them in a video prompt, `references/sheets.md`.
 
 ## 6. Finish and remember
 
