@@ -1,6 +1,6 @@
 ---
 name: haryai-media
-description: Make and edit images and videos through HaryAI (Seedance, Nano Banana, GPT-Image, Seedream and more, below their official prices), choosing the model and settings that get this user an accepted result for the least money, and asking before spending. Use when the user or the project needs a bitmap image or a video clip (an app icon, favicon, share card, hero or product image, illustration, poster, ad or product clip, a video from a still, effects on footage, 人设图, 三视图 and 色卡 (character sheets, turnarounds, product multi-angle views) that keep a character, place or product the same across shots, 分镜 storyboards that fix the cameras and cuts of a multi-shot clip) or wants an existing image edited. Not for visuals better built as code (HTML/CSS/SVG/canvas animation, UI mockups, charts), or when an existing asset already does the job.
+description: Make and edit images and videos through HaryAI (Seedance, Nano Banana, GPT-Image, Seedream and more, below their official prices), choosing the model and settings that get this user an accepted result for the least money, and asking before spending. Use when the user or the project needs a bitmap image or a video clip (an app icon, favicon, share card, hero image, product photos (a white-background main image or a lifestyle scene from the user's own product photo), illustration, poster, ad or product clip, a video from a still, effects on footage, 人设图, 三视图 and 色卡 (character sheets, turnarounds, product multi-angle views) that keep a character, place or product the same across shots, 分镜 storyboards that fix the cameras and cuts of a multi-shot clip) or wants an existing image edited. Not for visuals better built as code (HTML/CSS/SVG/canvas animation, UI mockups, charts), or when an existing asset already does the job.
 ---
 
 # HaryAI media
@@ -65,7 +65,7 @@ node <this skill>/scripts/haryai.mjs video --model <id> --prompt "..." --seconds
 - A video is a task: the script waits and saves the mp4. If it stops, resume with `video --task <id>`; don't submit again.
 - "Balance too low" means the user tops up on https://haryai.com/en/dashboard.
 
-For project assets read `references/assets.md` first; for video, `references/video.md`; for 人设图, 三视图 and other reference sheets, and how to cite them in a video prompt, `references/sheets.md`; for a storyboard (分镜) and a shot list, `references/storyboard.md`.
+For project assets read `references/assets.md` first; for video, `references/video.md`; for 人设图, 三视图 and other reference sheets, and how to cite them in a video prompt, `references/sheets.md`; for a storyboard (分镜) and a shot list, `references/storyboard.md`; for product photos (白底图, 场景图) from the user's photo, `references/product.md`.
 
 ## 6. Finish and remember
 

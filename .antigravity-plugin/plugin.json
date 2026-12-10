@@ -2,7 +2,7 @@
   "name": "haryai",
   "displayName": "HaryAI",
   "description": "Make images and videos and run chat-model work through HaryAI, below official prices. Picks what does the job for the least money and asks before spending.",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "logo": "assets/logo.png",
   "author": {
     "name": "HaryAI (JustOG, Inc.)",

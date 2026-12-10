@@ -1,6 +1,6 @@
 {
   "name": "haryai",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Makes images and videos and runs chat-model work through HaryAI, choosing for each job what gets an accepted result for the least money, quoting the saving against the official price and asking before spending. Remembers what each user chose.",
   "author": {
     "name": "HaryAI (JustOG, Inc.)",

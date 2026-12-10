@@ -22,7 +22,7 @@ If none is available, say so and save the master only.
 | App icon / favicon | 1K, 1:1 | readable text (icons) | A simple mark on a plain background, centred with margin; no words unless the user wants letters in it. Ask for "flat, no shadows, no mockup". |
 | Social share card (Open Graph) | 2K, 16:9, cut to 1200×630 | readable text | Put the page's title or headline in the prompt in quotes; keep text in the middle 80% so cropping keeps it. |
 | Hero / header image | 2K, the layout's ratio (often 16:9 or 21:9) | photoreal, or readable text if it has words | Leave calm space where the page puts its headline. |
-| Product image | 1.5K or 2K, 1:1 or 4:5 | photoreal; with the user's product photo as `--ref` | "Keep the product exactly as in Image 1" and describe the new setting. |
+| Product image | 1K or 2K, 1:1 or 4:5 | editing an existing image; with the user's product photo as `--ref` | Follow `product.md`: describe what must not change, and check the result against the photo. |
 | Illustration / empty state | 1K, the slot's ratio | readable text if it has words, else the cheapest | Match the site's colours: name them in hex in the prompt. |
 | Poster / banner with copy | 2K, its ratio | readable text | Write every word in quotes, exactly as it must appear. |
 
