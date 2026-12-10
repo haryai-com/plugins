@@ -33,7 +33,7 @@ import { dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const VERSION = "0.8.0";
+const VERSION = "0.9.0";
 const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
 const CLIENT = `haryai-skill/${VERSION}`;
 
