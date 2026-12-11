@@ -1,7 +1,7 @@
 {
   "name": "haryai",
-  "version": "0.11.1",
-  "description": "Makes images and videos and runs chat-model work through HaryAI, choosing for each job what gets an accepted result for the least money, quoting the saving against the official price and asking before spending. Remembers what each user chose.",
+  "version": "0.12.0",
+  "description": "Makes images, videos and audio, and runs chat-model work through HaryAI, choosing for each job what gets an accepted result for the least money, quoting the saving against the official price and asking before spending. Remembers what each user chose.",
   "skills": "./skills/",
   "author": {
     "name": "HaryAI (JustOG, Inc.)",
@@ -14,6 +14,7 @@
   "keywords": [
     "images",
     "video",
+    "audio",
     "app icon",
     "og image",
     "seedance",
@@ -23,13 +24,14 @@
   "interface": {
     "displayName": "HaryAI",
     "shortDescription": "Cheaper images, video, models",
-    "longDescription": "Makes images and videos and runs chat-model work through HaryAI, choosing for each job what gets an accepted result for the least money, quoting the saving against the official price and asking before spending. Remembers what each user chose. Makes app icons, favicons, share cards, hero and product images, edits images, makes videos, and sends batches of text work to a cheaper chat model. Needs a HaryAI API key in HARYAI_KEY (https://haryai.com/en/dashboard).",
+    "longDescription": "Makes images, videos and audio, and runs chat-model work through HaryAI, choosing for each job what gets an accepted result for the least money, quoting the saving against the official price and asking before spending. Remembers what each user chose. Makes app icons, favicons, share cards, hero and product images, edits images, makes videos and audio (voiceovers, dubbing), and sends batches of text work to a cheaper chat model. Needs a HaryAI API key in HARYAI_KEY (https://haryai.com/en/dashboard).",
     "developerName": "JustOG, Inc.",
     "category": "Productivity",
     "capabilities": [
       "Image generation",
       "Image editing",
       "Video generation",
+      "Audio generation",
       "Cost estimates"
     ],
     "websiteURL": "https://haryai.com",

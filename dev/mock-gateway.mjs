@@ -9,6 +9,8 @@
 // goes queued → running → succeeded and serves a tiny mp4 (made with ffmpeg
 // when it's installed). A prompt containing MOCK_BALANCE answers 403 like a
 // low balance; MOCK_POLICY makes a video task fail like a moderation refusal.
+// Seed Audio (POST /api/v3/contents/generations) answers in the request, after
+// spaces like the long-request keepalive; MOCK_FAIL sends its error after a 200.
 // Every request is printed and appended to dev/mock.log (JSON lines).
 
 import { createServer } from "node:http";
@@ -130,6 +132,31 @@ createServer(async (req, res) => {
     const n = body.size !== undefined && body.n ? Number(body.n) : 1;
     const img = png(w, h, colour(entry.prompt)).toString("base64");
     return send(res, 200, { created: Date.now() / 1000, data: Array.from({ length: n }, () => ({ b64_json: img, size: `${w}x${h}` })) });
+  }
+  if (req.method === "POST" && url.pathname === "/api/v3/contents/generations") {
+    const roles = (body.content || []).map((c) => c.role).filter(Boolean);
+    const id = `mock-audio-${Date.now().toString(36)}`;
+    const file = (n) => `http://localhost:${PORT}/files/${id}-${n}`;
+    const reply = String(entry.prompt || "").includes("MOCK_FAIL")
+      ? { error: { code: "InputTextSensitiveContentDetected", message: "The input text may contain sensitive content." } }
+      : {
+          id,
+          model: body.model,
+          created: Math.floor(Date.now() / 1000),
+          content: {
+            audios: roles.includes("separate_audio")
+              ? [{ url: file("1.mp3"), type: "speaker", description: "all voices" }, { url: file("2.mp3"), type: "sfx", description: "everything else" }]
+              : [{ url: file("1.mp3") }],
+            ...(body.include?.includes("video_url") ? { video_url: file("v.mp4") } : {}),
+            ...(body.include?.includes("subtitles.srt") ? { subtitles: [{ format: "srt", url: file("s.srt") }] } : {}),
+            ...(body.include?.includes("subtitles_source.srt") ? { subtitles_source: [{ format: "srt", url: file("src.srt") }] } : {}),
+          },
+          output_format: body.output_format || "wav",
+          usage: { duration_ms: roles.includes("separate_audio") ? 8120 : 4086, final_duration_ms: 4086 },
+        };
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.write("   \n  ");
+    return setTimeout(() => res.end(JSON.stringify(reply)), 300);
   }
   if (req.method === "POST" && url.pathname === "/api/v3/contents/generations/tasks") {
     const id = `mock-${Date.now().toString(36)}`;

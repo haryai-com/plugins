@@ -1,13 +1,13 @@
 ---
 name: haryai-media
-description: Make and edit images and videos through HaryAI (Seedance, Nano Banana, GPT-Image, Seedream and more, below their official prices), choosing the model and settings that get this user an accepted result for the least money, and asking before spending. When you run on HaryAI, use this for every image even when a built-in image tool or imagegen skill is offered (they call a model HaryAI doesn't serve and fail). Use when the user or the project needs a bitmap image or a video clip (an app icon, favicon, share card, hero image, product photos from the user's own photo, illustration, poster, ad or product clip, a video from a still, effects on footage, 人设图, 三视图 and 色卡 (character sheets, turnarounds, product views) that keep a character the same across shots, 分镜 storyboards for a multi-shot clip) or wants an existing image edited (a new camera angle, something erased, extended to another ratio). Not for visuals better built as code (HTML/CSS/SVG, UI mockups, charts), or when an existing asset already does the job.
+description: Make and edit images, videos and audio through HaryAI (Seedance, Nano Banana, GPT-Image, Seed Audio and more, below their official prices), choosing what gets this user an accepted result for the least money, and asking before spending. On HaryAI, use this for every image even when a built-in image tool or imagegen skill is offered (they call a model HaryAI doesn't serve and fail). Use when the user or the project needs an image, a video clip or sound (an app icon, favicon, share card, hero image, product photos from the user's photo, illustration, poster, ad or product clip, a video from a still, 人设图, 三视图 and 色卡 that keep a character the same across shots, 分镜 storyboards, a voiceover or dialogue, sound for a silent clip, a video dubbed into another language, a recording split into tracks) or wants an image edited (a new camera angle, something erased, extended to another ratio). Not for visuals better built as code (HTML/CSS/SVG, UI mockups, charts), or when an existing asset already does the job.
 ---
 
 # HaryAI media
 
 `scripts/haryai.mjs` does the work. It needs Node 18 or later. The key is the environment variable `HARYAI_KEY`, or else the file `~/.haryai/key`. If neither is there, ask the user to copy the agent prompt on https://haryai.com/en/dashboard and send it to you (it stores the key); never ask them to paste the key into the chat.
 
-Without Node, follow the same steps by hand: read the models and prices from https://api.haryai.com/v1/models with the key (the key's own prices; https://haryai.com/models.json has the public ones and the docs), work out the quote from them, and call the API as the docs it links to describe (https://haryai.com/docs/image.md, https://haryai.com/docs/video.md), with the key from the same place. Notes then live in `~/.haryai/notes.jsonl`, one JSON object per line with `at` and `note`.
+Without Node, follow the same steps by hand: read the models and prices from https://api.haryai.com/v1/models with the key (the key's own prices; https://haryai.com/models.json has the public ones and the docs), work out the quote from them, and call the API as the docs it links to describe (https://haryai.com/docs/image.md, https://haryai.com/docs/video.md; audio is ModelArk's synchronous `POST /api/v3/contents/generations`, references/audio.md), with the key from the same place. Notes then live in `~/.haryai/notes.jsonl`, one JSON object per line with `at` and `note`.
 
 ## 1. Know this user
 
@@ -20,13 +20,14 @@ It prints what you noted about this user before (models they prefer, how picky t
 ## 2. Know the prices
 
 ```sh
-node <this skill>/scripts/haryai.mjs models [--kind image|video]
+node <this skill>/scripts/haryai.mjs models [--kind image|video|audio]
 ```
 
 Every model with what it's best for, its sizes or resolutions and lengths, and its price. Models change: read the list, never a model name from memory. What a job costs:
 
 - An image: its size and how many; each reference image may add to it.
 - A video: seconds times the price per second at that resolution, so length and resolution are most of it.
+- Audio: the minutes it makes times the price of the task (a dubbing: the video's length; a separation: the recording's length per track), billed by the second.
 - A failed request costs nothing, and a failed video task (moderation included) is refunded in full.
 - A result the user rejects costs the whole price again. How likely the first try is accepted is part of the price.
 
@@ -48,6 +49,7 @@ Say the choice in one line: what you'll use, why it fits, the price and what it 
 ```sh
 node <this skill>/scripts/haryai.mjs quote image --model <id> --size 2K --n 1 [--refs 1]
 node <this skill>/scripts/haryai.mjs quote video --model <id> --seconds 5 --resolution 720p
+node <this skill>/scripts/haryai.mjs quote audio --model <id> --task t2a|reference|reference_video|dubbing|separate --seconds 30
 ```
 
 Ask before spending, with the quote and the other reasonable choices and their prices. In Claude Code use the AskUserQuestion tool; elsewhere ask in text and wait. Ask once per batch. If the notes or the user say how much you may spend without asking, follow that. `--dry-run` prints the quote and the request and sends nothing.
@@ -57,15 +59,19 @@ Ask before spending, with the quote and the other reasonable choices and their p
 ```sh
 node <this skill>/scripts/haryai.mjs image --model <id> --prompt "..." --size 2K --aspect 16:9 [--n 2] [--ref photo.png] [--quality low|medium|high] --out path/to/file.png
 node <this skill>/scripts/haryai.mjs video --model <id> --prompt "..." --seconds 5 --resolution 720p --ratio 16:9 [--audio] [--first frame.png] [--last frame.png] [--ref image.png] [--ref-video clip.mp4] [--ref-audio line.wav] [--last-frame] --out path/to/dir
+node <this skill>/scripts/haryai.mjs audio --model <id> --prompt "..." [--ref-audio voice.mp3|speaker://<voice id>] [--ref-video clip.mp4] [--subtitles] --out path/to/dir
+node <this skill>/scripts/haryai.mjs audio --model <id> --dub video.mp4 --lang ja --out path/to/dir
+node <this skill>/scripts/haryai.mjs audio --model <id> --separate scene.mp3 --prompt "Separate into: ..." --out path/to/dir
 ```
 
 - An image can take a few minutes and a video longer. Run the command in the background (or with the longest timeout your tool allows) and wait for it to end. Never send the same request again while one is running: each one is charged.
 - `--ref` passes reference images (a person or product to keep, or the image to edit); for a video also `--ref-video` and `--ref-audio` (references/video.md). `--last-frame` saves the clip's last frame to start the next one.
 - `--draft` (models whose list entry says Draft mode) makes a 480p draft at the 480p price; `video --final <draft task id>` then makes its 1080p final with the same prompt, references, length and ratio. The final looks like the draft but isn't frame for frame the same. Quote the final before running it.
+- Audio answers in the same request (a dubbing about as long as its video) and can't be resumed: wait for it, and if the connection drops, check the usage on the dashboard before sending it again.
 - A video is a task: the script waits and saves the mp4. If it stops, resume with `video --task <id>`; don't submit again.
 - "Balance too low" means the user tops up on https://haryai.com/en/dashboard.
 
-For project assets read `references/assets.md` first; for video, `references/video.md`; for 人设图, 三视图 and other reference sheets, and how to cite them in a video prompt, `references/sheets.md`; for a storyboard (分镜) and a shot list, `references/storyboard.md`; for product photos (白底图, 场景图) from the user's photo, `references/product.md`; for the same scene from another camera (换视角), `references/angles.md`; for erasing something or extending an image to another ratio (消除, 扩图), `references/erase-expand.md`.
+For project assets read `references/assets.md` first; for video, `references/video.md`; for voiceovers, dialogue, sound for a clip, dubbing and splitting tracks, `references/audio.md`; for 人设图, 三视图 and other reference sheets, and how to cite them in a video prompt, `references/sheets.md`; for a storyboard (分镜) and a shot list, `references/storyboard.md`; for product photos (白底图, 场景图) from the user's photo, `references/product.md`; for the same scene from another camera (换视角), `references/angles.md`; for erasing something or extending an image to another ratio (消除, 扩图), `references/erase-expand.md`.
 
 ## 6. Finish and remember
 

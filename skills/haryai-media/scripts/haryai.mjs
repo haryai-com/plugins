@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// HaryAI from an agent: list the models on sale, quote a job, make images and
-// videos. Node 18 or later, no dependencies.
+// HaryAI from an agent: list the models on sale, quote a job, make images,
+// videos and audio. Node 18 or later, no dependencies.
 //
-//   node haryai.mjs models [--kind image|video|chat] [--json]
+//   node haryai.mjs models [--kind image|video|audio|chat] [--json]
 //   node haryai.mjs quote image --model <id> [--size 2K] [--n 1] [--refs 0]
 //   node haryai.mjs quote video --model <id> --seconds 5 --resolution 720p
+//   node haryai.mjs quote audio --model <id> --task t2a --seconds 30 [--tracks 2]
 //   node haryai.mjs quote chat  --model <id> --input-tokens 100000 --output-tokens 20000
 //   node haryai.mjs image --model <id> --prompt "..." [--size 2K] [--aspect 16:9] [--n 1] [--ref img]... [--quality high] [--out file.png]
 //   node haryai.mjs video --model <id> --prompt "..." [--seconds 5] [--resolution 720p] [--ratio 16:9]
@@ -12,6 +13,11 @@
 //                         [--last-frame] [--draft] [--out dir]
 //   node haryai.mjs video --final <draft task id> [--out dir]   the 1080p final of a draft
 //   node haryai.mjs video --task <id> [--out dir]          resume a submitted video
+//   node haryai.mjs audio --model <id> --prompt "..." [--ref-audio file|url|speaker://id]... [--ref img]
+//                         [--ref-video file|url] [--seconds 30] [--subtitles] [--format mp3] [--out dir]
+//   node haryai.mjs audio --model <id> --separate file|url --prompt "..." [--tracks 2] [--out dir]
+//   node haryai.mjs audio --model <id> --dub file|url --lang ja [--glossary "src=dst"]...
+//                         [--subtitle-file https://...srt] [--enhance low|medium|high] [--out dir]
 //   node haryai.mjs notes [--clear]                          what this user chose before
 //   node haryai.mjs note "<text>"                            remember a choice for next time
 //
@@ -27,13 +33,15 @@
 
 import { execFileSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const VERSION = "0.11.1";
+const VERSION = "0.12.0";
 const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
 const CLIENT = `haryai-skill/${VERSION}`;
 
@@ -42,11 +50,11 @@ const CLIENT = `haryai-skill/${VERSION}`;
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const pos = [];
-const o = { ref: [], "ref-video": [], "ref-audio": [] };
+const o = { ref: [], "ref-video": [], "ref-audio": [], glossary: [] };
 for (let i = 1; i < argv.length; i++) {
   const a = argv[i];
-  if (["--json", "--audio", "--dry-run", "--yes", "--draft", "--last-frame"].includes(a)) o[a.slice(2)] = true;
-  else if (["--ref", "--ref-video", "--ref-audio"].includes(a)) o[a.slice(2)].push(argv[++i]);
+  if (["--json", "--audio", "--dry-run", "--yes", "--draft", "--last-frame", "--subtitles"].includes(a)) o[a.slice(2)] = true;
+  else if (["--ref", "--ref-video", "--ref-audio", "--glossary"].includes(a)) o[a.slice(2)].push(argv[++i]);
   else if (a.startsWith("--")) o[a.slice(2)] = argv[++i];
   else pos.push(a);
 }
@@ -100,7 +108,7 @@ async function catalog() {
   if (KEY) {
     const mine = await fetch(`${base(cat)}/v1/models`, { headers: auth() }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const cards = (mine?.data || []).filter((m) => m && typeof m.kind === "string" && m.price);
-    const rank = { chat: 0, image: 1, video: 2 };
+    const rank = { chat: 0, image: 1, video: 2, audio: 3 };
     if (cards.length) cat.models = cards.sort((a, b) => (rank[a.kind] ?? 3) - (rank[b.kind] ?? 3) || a.name.localeCompare(b.name));
   }
   return cat;
@@ -114,7 +122,12 @@ function findModel(cat, id, kind) {
   return m;
 }
 
+/** Seed Audio's tasks, as a buyer would name them. */
+const AUDIO_TASKS = { t2a: "from a prompt", reference: "with reference audio or an image", reference_video: "for a video", dubbing: "dubbing", separate: "separation" };
+const perMinute = (p) => Number((p * 60).toPrecision(3));
+
 function priceLine(m) {
+  if (m.kind === "audio") return "per minute of audio made (billed by the second): " + Object.entries(m.price.perSecond).map(([t, p]) => `${AUDIO_TASKS[t] || t} $${perMinute(p)}${t === "separate" ? " per track" : ""}`).join(", ");
   if (m.kind === "chat") return `input $${m.price.input} / output $${m.price.output} per 1M tokens`;
   if (m.kind === "image") return Object.entries(m.price.perImage).map(([s, p]) => `${s} $${p}`).join(", ") + " per image" + (m.price.perReferenceImage ? `, +$${m.price.perReferenceImage} per reference image` : "");
   return Object.entries(m.price.perSecond).map(([r, p]) => `${r} $${p}`).join(", ") + " per second";
@@ -132,6 +145,13 @@ function quote(m, q) {
     const ours = (m.price.perImage[size] + refs * m.price.perReferenceImage) * n;
     const official = (m.officialPrice.perImage[size] + refs * m.officialPrice.perReferenceImage) * n;
     return { ours, official, what: `${n} × ${size} image${n > 1 ? "s" : ""}${refs ? `, ${refs} reference image${refs > 1 ? "s" : ""}` : ""}` };
+  }
+  if (m.kind === "audio") {
+    const task = q.task || "t2a";
+    if (m.price.perSecond[task] == null) die(`${m.name} tasks: ${Object.keys(m.price.perSecond).join(", ")}`);
+    const s = Math.ceil(Number(q.seconds || 30));
+    const tracks = task === "separate" ? Number(q.tracks || 2) : 1;
+    return { ours: m.price.perSecond[task] * s * tracks, official: m.officialPrice.perSecond[task] * s * tracks, what: `audio ${AUDIO_TASKS[task] || task}, ${s} s${tracks > 1 ? ` × ${tracks} tracks` : ""}` };
   }
   if (m.kind === "video") {
     const res = q.resolution || (m.resolutions.includes("720p") ? "720p" : m.resolutions[0]);
@@ -200,7 +220,7 @@ async function errorOf(res) {
 
 function explain(status, msg) {
   if (status === 401) return "The key was refused. Check HARYAI_KEY.";
-  if (status === 403 && /quota|balance/i.test(msg)) return "Balance too low. Top up on https://haryai.com/en/dashboard";
+  if ((status === 402 || status === 403) && /quota|balance/i.test(msg)) return "Balance too low. Top up on https://haryai.com/en/dashboard";
   return msg;
 }
 
@@ -502,6 +522,181 @@ async function submit(cat, body, api = "ark") {
   return id;
 }
 
+// ---- audio --------------------------------------------------------------------
+
+/** Seconds of one audio or video file (path or URL) by ffprobe, or null
+ *  when ffprobe isn't installed or can't read it. */
+function probeSeconds(src) {
+  try {
+    const out = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src], { encoding: "utf8" });
+    return Number(out.trim()) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** A reference for Seed Audio: URLs, data URLs and preset voices
+ *  (speaker://<voice id>) as they are, a local file as a data URL. Audio
+ *  must be wav or mp3. */
+async function audioRef(src, kind) {
+  if (/^(https?|data|speaker):/.test(src)) return src;
+  if (kind === "audio" && !/\.(mp3|wav)$/i.test(src)) die(`${src}: reference audio must be wav or mp3. Convert it first, e.g. ffmpeg -i "${src}" out.mp3`);
+  return dataUrl(src);
+}
+
+/** POSTs and waits however long the answer takes: Seed Audio answers in the
+ *  same request, a dubbing about as long as its video. fetch would give up
+ *  after five minutes without a reply. */
+function postLong(url, headers, body) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const req = (u.protocol === "http:" ? httpRequest : httpsRequest)(u, { method: "POST", headers: { ...headers, "Content-Length": Buffer.byteLength(body) } }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString("utf8") }));
+      res.on("error", reject);
+    });
+    req.setTimeout(20 * 60 * 1000, () => req.destroy(new Error("no answer in 20 minutes")));
+    // Whether the request got out: a connection that fails before that sent nothing.
+    let sent = false;
+    req.on("finish", () => (sent = true));
+    req.on("error", (e) => reject(Object.assign(e, { sent })));
+    req.end(body);
+  });
+}
+
+async function download(url, file) {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      await pipeline(Readable.fromWeb(r.body), createWriteStream(file));
+      return;
+    } catch (e) {
+      if (i >= 4) die(`Download of ${file} failed: ${e.message}. The link (${url}) lasts 24 hours.`);
+      await sleep(5);
+    }
+  }
+}
+
+/** Seed Audio: one request does one task, chosen by what it's given.
+ *  --dub: dubbing; --separate: track separation; --ref-video: audio for a
+ *  video; --ref-audio or --ref (an image): audio with references; else from
+ *  the prompt alone. */
+async function audio(cat) {
+  const m = findModel(cat, o.model, "audio");
+  const task = o.dub ? "dubbing" : o.separate ? "separate" : o["ref-video"].length ? "reference_video" : o["ref-audio"].length || o.ref.length ? "reference" : "t2a";
+  if (o.dub && o.separate) die("Use --dub or --separate, not both.");
+  if ((o.dub || o.separate) && (o.ref.length || o["ref-audio"].length || o["ref-video"].length)) die("Dubbing and separation take no references.");
+  if (task === "dubbing" ? o.prompt : !o.prompt) die(task === "dubbing" ? "Dubbing takes no prompt: the video's own speech is translated (--lang)." : '--prompt "..." is required.');
+  const max = m.references || {};
+  if (o["ref-audio"].length > (max.audio ?? 6)) die(`${m.name} takes up to ${max.audio ?? 6} reference audio clips.`);
+  if (o["ref-video"].length > 1 || o.ref.length > 1) die(`${m.name} takes one reference video or one image.`);
+  if (o.ref.length && (o["ref-audio"].length || o["ref-video"].length)) die("An image can't go with reference audio or a video; use one or the other.");
+  const tuned = o.speed || o.volume || o.pitch;
+  if (tuned && (task === "dubbing" || task === "separate")) die("--speed, --volume and --pitch don't apply to dubbing or separation.");
+
+  const content = [];
+  if (o.prompt) content.push({ type: "text", text: o.prompt });
+  for (const r of o["ref-audio"]) content.push({ type: "audio_url", audio_url: { url: await audioRef(r, "audio") }, role: "reference_audio" });
+  for (const r of o.ref) content.push({ type: "image_url", image_url: { url: await audioRef(r, "image") }, role: "reference_image" });
+  for (const r of o["ref-video"]) content.push({ type: "video_url", video_url: { url: await audioRef(r, "video") }, role: "reference_video" });
+  if (o.separate) content.push({ type: "audio_url", audio_url: { url: await audioRef(o.separate, "audio") }, role: "separate_audio" });
+  if (o.dub) content.push({ type: "video_url", video_url: { url: await audioRef(o.dub, "video") }, role: "dubbing_video" });
+
+  const body = { model: m.id, content, output_format: o.format || "mp3" };
+  const include = [];
+  if (task === "reference_video" || task === "dubbing") include.push("video_url");
+  if (task === "dubbing" && !o["subtitle-file"]) include.push("subtitles.srt", "subtitles_source.srt");
+  else if (o.subtitles && task !== "dubbing") include.push("subtitles.srt");
+  if (include.length) body.include = include;
+  if (tuned || o["sample-rate"]) {
+    body.audio_config = {};
+    if (o["sample-rate"]) body.audio_config.sample_rate = Number(o["sample-rate"]);
+    if (o.speed) body.audio_config.speech_rate = Number(o.speed);
+    if (o.volume) body.audio_config.loudness_rate = Number(o.volume);
+    if (o.pitch) body.audio_config.pitch_rate = Number(o.pitch);
+  }
+  if (task === "dubbing") {
+    if (!o.lang) die("--lang is required for dubbing (the language to dub into, e.g. en, ja, es-MX; see references/audio.md).");
+    body.dubbing_config = { target_language: o.lang };
+    if (o.enhance) body.dubbing_config.dialogue_enhancement = o.enhance;
+    if (o["subtitle-file"]) {
+      if (!/^https:/.test(o["subtitle-file"])) die("--subtitle-file must be a public https URL of an SRT file.");
+      if (o.glossary.length) die("--subtitle-file and --glossary can't go together: the subtitle file is already the translation.");
+      body.dubbing_config.custom_subtitle = { format: "srt", url: o["subtitle-file"] };
+    }
+    if (o.glossary.length)
+      body.dubbing_config.glossaries = o.glossary.map((g) => {
+        const [source, target] = g.split("=");
+        return target ? { source: source.trim(), target: target.trim() } : { source: source.trim() };
+      });
+  }
+  const size = JSON.stringify(body).length;
+  if (size > 60e6) die(`The request is ${Math.round(size / 1e6)} MB; the limit is 60 MB. Pass large files as https URLs.`);
+
+  // How long the result will be, for the quote: a video's or a recording's
+  // own length, else --seconds, else the prompt's last timing mark.
+  const media = o.dub || o["ref-video"][0] || o.separate;
+  let seconds = Number(o.seconds) || (media && probeSeconds(media));
+  if (!seconds) {
+    const marks = [...(o.prompt || "").matchAll(/\[\s*[\d.]+\s*s?\s*:\s*([\d.]+)\s*s?\s*\]/g)].map((x) => Number(x[1]));
+    seconds = marks.length ? Math.max(...marks) : 30;
+    if (!marks.length) console.log(`(quoting ${seconds} s: ${media ? "no ffprobe to measure the file" : "the prompt sets the length"}; give --seconds for a closer quote)`);
+  }
+  const q = { task, seconds, tracks: o.tracks };
+  console.log(quoteLine(m, q));
+  const url = `${base(cat)}/api/v3/contents/generations`;
+  if (o["dry-run"]) {
+    console.log(`dry run, nothing sent:\nPOST ${url}\n${shown(body)}`);
+    return;
+  }
+  console.log(`sent; it answers in ten seconds to a few minutes${task === "dubbing" ? " (a dubbing takes about as long as the video)" : ""}. Don't send it again while it runs: each request is charged.`);
+  let res;
+  try {
+    res = await postLong(url, { ...auth(), "Content-Type": "application/json" }, JSON.stringify(body));
+  } catch (e) {
+    if (!e.sent) die(`Couldn't reach HaryAI (${e.message}). Nothing was sent; try again.`);
+    die(`The connection dropped (${e.message}). The request may still have finished and been charged, and its result can't be fetched again; check the usage on https://haryai.com/en/dashboard before sending it again.`);
+  }
+  // A long request is kept open with spaces before the JSON; an error can
+  // still arrive after a 200, so read the body either way.
+  let reply;
+  try {
+    reply = JSON.parse(res.text.trim());
+  } catch {
+    die(`Audio failed (${res.status}): ${res.text.trim().slice(0, 300)}`);
+  }
+  if (res.status >= 400 || reply.error) die(`Audio failed (${res.status}): ${explain(res.status, reply.error?.message || JSON.stringify(reply.error || reply)).replace(/\.$/, "")}. A failed request isn't charged.`);
+
+  const dir = o.out || "haryai-out";
+  await mkdir(dir, { recursive: true });
+  const id = reply.id || `audio-${Date.now()}`;
+  const ext = body.output_format === "ogg_opus" ? "ogg" : body.output_format;
+  const files = [];
+  const save = async (u, name) => {
+    if (!u) return;
+    const file = join(dir, name);
+    await download(u, file);
+    files.push(file);
+  };
+  const audios = reply.content?.audios || [];
+  for (const [i, a] of audios.entries()) await save(a.url, audios.length > 1 ? `${id}-${i + 1}${a.type ? `-${a.type}` : ""}.${ext}` : `${id}.${ext}`);
+  const v = reply.content?.video_url;
+  await save(typeof v === "string" ? v : v?.url, `${id}.mp4`);
+  for (const sub of reply.content?.subtitles || []) await save(sub.url, `${id}.${sub.format || "srt"}`);
+  for (const sub of reply.content?.subtitles_source || []) await save(sub.url, `${id}-source.${sub.format || "srt"}`);
+  if (!files.length) die(`No audio in the reply: ${JSON.stringify(reply).slice(0, 300)}`);
+  for (const [i, a] of audios.entries()) if (a.description) console.log(`track ${i + 1}: ${a.type || ""} ${a.description}`);
+  console.log(`saved ${files.join(", ")}`);
+  // Billed: the seconds generated (a separation counts every track),
+  // rounded up, at this key's price for the task.
+  const billed = Math.ceil((reply.usage?.duration_ms || 0) / 1000);
+  const cost = billed * m.price.perSecond[task];
+  console.log(`${billed} s of audio billed: ${money(cost)}`);
+  await append(HISTORY, { kind: "audio", model: m.id, task, seconds: billed, what: `audio ${AUDIO_TASKS[task]}, ${billed} s`, cost, prompt: o.prompt || `dub into ${o.lang}`, files, dir: process.cwd() });
+}
+
 // ---- main ---------------------------------------------------------------------
 
 if (cmd === "notes") {
@@ -522,10 +717,11 @@ if (cmd === "models") {
   if (o.json) console.log(JSON.stringify(ms, null, 2));
   else
     for (const m of ms)
-      console.log(`${m.kind}  ${m.id}  ${m.name}, ${m.discountPercent}% off the official price\n  best for: ${m.bestFor}${m.note ? `\n  note: ${m.note}` : ""}\n  price: ${priceLine(m)}${m.sizes ? `\n  sizes: ${m.sizes.join(", ")}` : ""}${m.resolutions ? `\n  resolutions: ${m.resolutions.join(", ")}, ${m.seconds.min}-${m.seconds.max} s${m.draft ? ", Draft mode (--draft)" : ""}` : ""}`);
+      console.log(`${m.kind}  ${m.id}  ${m.name}, ${m.discountPercent}% off the official price\n  best for: ${m.bestFor}${m.note ? `\n  note: ${m.note}` : ""}\n  price: ${priceLine(m)}${m.sizes ? `\n  sizes: ${m.sizes.join(", ")}` : ""}${m.resolutions ? `\n  resolutions: ${m.resolutions.join(", ")}, ${m.seconds.min}-${m.seconds.max} s${m.draft ? ", Draft mode (--draft)" : ""}` : ""}${m.kind === "audio" ? `\n  up to ${Math.round((m.seconds?.max || 360) / 60)} minutes a request; references: up to ${m.references?.audio ?? 6} audio clips, or one image, or one video` : ""}`);
 } else if (cmd === "quote") {
   const kind = pos[0];
   console.log(quoteLine(findModel(cat, o.model, kind), o));
 } else if (cmd === "image") await image(cat);
 else if (cmd === "video") await video(cat);
-else die("Commands: models, quote, image, video, notes, note. See the top of this file.");
+else if (cmd === "audio") await audio(cat);
+else die("Commands: models, quote, image, video, audio, notes, note. See the top of this file.");

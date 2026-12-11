@@ -37,4 +37,6 @@ A first frame fixes the opening picture exactly but can't carry the character sh
 
 ## After
 
+A clip made without sound, or one whose sound should be redone, can get it from an audio model: `audio --ref-video` (references/audio.md).
+
 Tell the user the file path and open it (`open` on macOS, `xdg-open` on Linux, `start` on Windows). The download link lasts 24 hours; the script has already saved the file.
