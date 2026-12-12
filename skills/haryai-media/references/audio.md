@@ -26,7 +26,7 @@ Up to 6 minutes per request (a separation, 6 per track). Output is mp3 unless `-
 ## Voices
 
 - The user's own voice, or a character's: a clean 2 to 30 second wav or mp3 of that voice with `--ref-audio`, and "@Audio 1 says…" in the prompt. Only a voice the user has the right to use.
-- A preset voice keeps one narrator the same across requests: `--ref-audio speaker://zh_female_vv_uranus_bigtts`. Voice ids and samples: [BytePlus voice list](https://docs.byteplus.com/en/docs/byteplusvoice/tts-voice-list) (the ids ending `_uranus_bigtts`), or Volcengine's [音色列表](https://www.volcengine.com/docs/6561/1257544).
+- A preset voice keeps one narrator the same across requests: `--ref-audio speaker://zh_female_vv_uranus_bigtts`. Every preset voice, with its name, language, gender and the vendor's sample: https://haryai.com/voices.json (pick by language and description; `speaker` is the value to pass).
 - Voices saved in other services (`file://` ids) don't work here; pass the recording itself.
 
 ## Dubbing
