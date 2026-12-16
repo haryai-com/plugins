@@ -18,7 +18,7 @@ A person (9:16, four panels; the layout of the 100-million-view comic drama 万�
 
 > A character design reference sheet of the person in Image 1, keeping their face, hair, body and outfit exactly, [style]. Vertical 9:16. Pure solid neutral light-warm-grey studio backdrop. Single-sided rim backlight from camera-right at 45 degrees behind the subject, no fill light, no front light. Layout: a 2x2 grid with unequal heights, thin light-grey dividing lines, the same backdrop and light in every panel. Top row, two smaller panels about one third of the height: top-left, a tight front face close-up from the collarbones up, facing the camera; top-right, the same close-up in pure side profile. Bottom row, two larger panels about two thirds of the height: bottom-left, full body from the neck down, front view, the face cropped out of frame, showing proportions, outfit, props and shoes; bottom-right, full body back view from the back of the head to the feet. No text.
 
-The face-free body panel lets a later edit change the face without touching the costume, and the costume without touching the face.
+The face-free body panel lets a later edit change the face without touching the costume, and the costume without touching the face. It also leaves the close-ups as the only face in the sheet, so a wide shot doesn't copy a small, soft one. Keep the backdrop grey: sheets on grey hold up better in Seedance than on white or black.
 
 A creature, vehicle or large prop (16:9, four equal panels): side, front, top and three-quarter views on the same backdrop and light.
 
@@ -45,5 +45,14 @@ Pass the sheets of everyone and everything in the shot with `--ref`, in order (a
 > 图1 作为江流的视觉锚定，酒红皮革背心、米色宽袖衬衫、黑色面板脸严格按此图渲染，本段他平躺在甲板上，仅在镜头1出现。
 > 图2 作为飞船甲板的视觉锚定，木质甲板、青铜船舵严格按此图渲染。
 > 图3 作为整段画面的色卡，所有颜色严格按色卡执行。
+> 人设图只提供长相，不是分屏，画面里每个角色只出现一次。
 
-List the parts that must not drift (the outfit pieces, a scar, a prosthetic, a logo) right in that line, say what is different in this shot (pose, state, which shot they appear in), and keep the sheet out of the first-frame slot: a sheet is a reference, not the opening image.
+Without that last line, the model can lay the shot out like the sheet's grid and show the same person twice. List the parts that must not drift (the outfit pieces, a scar, a prosthetic, a logo) right in that line, say what is different in this shot (pose, state, which shot they appear in), and keep the sheet out of the first-frame slot: a sheet is a reference, not the opening image.
+
+## A person talking to the camera (UGC-style ads)
+
+For a phone-filmed look (a person talking to the lens, holding a product), the opening image matters more than the sheet. Make one master photo of the person in their scene first, keep it, and never regenerate the person for a new clip:
+
+> A frame from a real phone video, front camera, vertical 9:16. [the person: age, hair, one distinguishing detail, plain clothes], sitting in an ordinary lived-in room, phone propped at chest height, framed mid-chest up. Window light from one side, sharp background, flat everyday colours, visible skin texture. Relaxed neutral expression, looking into the lens. No beauty filter, no studio light, no text, no logos.
+
+Use the master photo as the video's first frame (or as 图1 with "open on the same framing as 图1"). Add the person's sheet as a second reference only when the face drifts from the photo. A product gets its own sheet from a real photo of it: white background, one row of four views (front, three-quarter, side, top-down), keeping the label exactly.
