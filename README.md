@@ -12,6 +12,7 @@ It has two skills: `haryai-media` for images, video and audio, and `haryai-model
 - **Audio.** Voiceovers and dialogue written line by line, in a voice from a recording or a preset one; sound for a silent clip; a finished video dubbed into another language with subtitles; a recording split into voices, music and effects.
 - **Character sheets (人设图).** One photo or description made into the four-panel sheet short-drama makers give Seedance (face front, profile, body, back), checked panel by panel, then cited in each shot's prompt so the cast stays the same. How it works: [haryai.com/en/ai-character-sheet](https://haryai.com/en/ai-character-sheet); the whole short-drama method, chapter by chapter: [ai-short-drama-workflow](https://github.com/haryai-com/ai-short-drama-workflow).
 - **Product photos (商品图).** From your photo of what you sell: a white-background main image made pure white and cropped to the shop's rules (Amazon, Google, 淘宝, 京东, 拼多多), and lifestyle scenes, each checked against the photo and marked as AI-made. How it works and a three-model test: [haryai.com/en/ai-product-photo](https://haryai.com/en/ai-product-photo).
+- **OpenDesign TV.** It sets HaryAI up in [OpenDesign TV](https://github.com/nexu-io/opendesign-tv)'s model settings (Seedance, image and chat models), and puts clips from models those settings can't run, such as Kling and HappyWan, on its canvas.
 - **Cheaper text work.** It quotes and runs large batches (translating, summarising, tagging many files) on a cheaper chat model.
 - **Code that calls a model.** It writes code against HaryAI's OpenAI- and Anthropic-compatible API.
 - **Your habits.** It notes what you pick and reject, and how much it may spend without asking, in `~/.haryai` on your computer, and follows that next time. `haryai.mjs notes --clear` forgets it.
@@ -95,6 +96,7 @@ skills/haryai-media/scripts/haryai.mjs       models, quote, image, video, audio,
 skills/haryai-media/references/assets.md     sizes, kinds of model, where files go
 skills/haryai-media/references/video.md      ways to spend less, prompts, chaining clips
 skills/haryai-media/references/audio.md      the five audio jobs, prompts, voices, dubbing
+skills/haryai-media/references/opendesign-tv.md  HaryAI in OpenDesign TV's settings, clips onto its canvas
 skills/haryai-models/SKILL.md                text work on cheaper chat models, code that calls them
 dev/mock-gateway.mjs                   fake gateway for testing
 ```
