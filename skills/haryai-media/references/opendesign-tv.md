@@ -18,4 +18,4 @@ Goal: HaryAI's chat models, image models and Seedance listed in OpenDesign TV's 
 
 ## Models its settings can't run
 
-Kling, HappyWan, Seed Audio, the Unlock Seedance models, and any model added later: make the clip with this skill as usual, then put it in the project with OpenDesign TV's MCP tool `opentv_import_asset` (`projectId` and `sourcePath`; `createNode: true` also puts it on the canvas). Without that tool, tell the user where the file is so they can drag it onto the canvas.
+Kling, HappyWan, Seed Audio, the Unlock Seedance models, and any model added later: make the clip with this skill as usual, then put it in the project with OpenDesign TV's MCP tool `opentv_import_asset` (`projectId` and `sourcePath`; `createNode: true` also puts it on the canvas). It imports only from the project's folder, the system temp folder, Desktop, Downloads, Documents, Movies or Pictures, so save the clip in one of those (`--out` into the project's folder is simplest). Without that tool, tell the user where the file is so they can drag it onto the canvas.
