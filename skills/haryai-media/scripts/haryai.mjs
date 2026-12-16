@@ -395,8 +395,11 @@ async function video(cat) {
     const refs = { image: o.ref.length, video: o["ref-video"].length, audio: o["ref-audio"].length };
     for (const [k, n] of Object.entries(refs)) {
       const max = m.references?.[k];
+      if (n && max === 0) die(`${m.name} takes no reference ${k}s${k === "image" ? ": give the image with --first (and a second with --last)" : ""}.`);
       if (n && max !== undefined && n > max) die(`${m.name} takes up to ${max} reference ${k}${max === 1 ? "" : "s"}.`);
     }
+    // A model on the gateway's compatibility layer (nativeApi) has no return_last_frame.
+    if (o["last-frame"] && m.nativeApi) die(`${m.name} doesn't return its last frame: drop --last-frame.`);
     if ((o.first || o.last) && (refs.image || refs.video || refs.audio)) die("Use either --first/--last or references (--ref, --ref-video, --ref-audio) in one video, not both.");
     const refVideoSeconds = refs.video ? await mediaSeconds(o["ref-video"], m) : 0;
     console.log(quoteLine(m, { seconds, resolution, refVideoSeconds }));
@@ -426,7 +429,7 @@ async function video(cat) {
       for (const r of o["ref-video"]) content.push({ type: "video_url", video_url: { url: await dataUrl(r) }, role: "reference_video" });
       for (const r of o["ref-audio"]) content.push({ type: "audio_url", audio_url: { url: await dataUrl(r) }, role: "reference_audio" });
       // Always send the duration: without it the longest clip is held from the balance.
-      body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: m.audio === "always" || !!o.audio, ...(o.draft ? { draft: true } : {}), ...(m.nativeApi !== "kling" && o["last-frame"] ? { return_last_frame: true } : {}) };
+      body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: m.audio === "always" || !!o.audio, ...(o.draft ? { draft: true } : {}), ...(o["last-frame"] ? { return_last_frame: true } : {}) };
     }
     if (o.draft) made.what += ", a draft";
     id = await submit(cat, body, made.api);
