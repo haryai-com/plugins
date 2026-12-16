@@ -426,7 +426,7 @@ async function video(cat) {
       for (const r of o["ref-video"]) content.push({ type: "video_url", video_url: { url: await dataUrl(r) }, role: "reference_video" });
       for (const r of o["ref-audio"]) content.push({ type: "audio_url", audio_url: { url: await dataUrl(r) }, role: "reference_audio" });
       // Always send the duration: without it the longest clip is held from the balance.
-      body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: !!o.audio, ...(o.draft ? { draft: true } : {}), ...(o["last-frame"] ? { return_last_frame: true } : {}) };
+      body = { model: m.id, content, duration: seconds, resolution, ratio: o.ratio || "16:9", generate_audio: m.audio === "always" || !!o.audio, ...(o.draft ? { draft: true } : {}), ...(m.nativeApi !== "kling" && o["last-frame"] ? { return_last_frame: true } : {}) };
     }
     if (o.draft) made.what += ", a draft";
     id = await submit(cat, body, made.api);
