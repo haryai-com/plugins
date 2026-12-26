@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Free tools around a video: they run on this computer, need no key and call
-// no model. Node 18 or later; all but `time` and `board` need ffmpeg.
+// no model. Node 18 or later; all but `time`, `board` and `meta` need ffmpeg.
 //
 //   node tools.mjs frames <video> [--at 2.5]... [--every 1] [--out dir]      first and last frame, or the ones asked for
 //   node tools.mjs split <image> --grid <rows>x<columns> [--out dir]         a grid image into its panels
@@ -10,14 +10,20 @@
 //   node tools.mjs fit <image or video> --to 1080x1920 [--how crop|bars|blur] [--keep 0.5,0.5] [--out file]   another shape; --keep: which part, from left,top to right,bottom
 //   node tools.mjs safe <image or video> [--app all|tiktok|reels|shorts] [--at 2.5] [--out file]              a vertical frame with what the app covers painted orange
 //   node tools.mjs join <clip> <clip>... [--how bars|crop] [--out film.mp4]  clips into one MP4 in the first one's size
+//   node tools.mjs sheet <video> [--early 5] [--within 3] [--every 2] [--out file.png]                        its opening frames and a few later ones in one picture, to look at
+//   node tools.mjs twin <original> <new version> [--early 5] [--within 3] [--every 2]                        which frames of the second are still in the first
+//   node tools.mjs meta <picture or video> [--out clean.jpg]                 what is written in the file (place, device, prompt); --out saves a copy without it
+//   node tools.mjs gif <video> [--from 0] [--to 5] [--width 480] [--fps 12] [--out file.gif]                  part of a video as a GIF
+//   node tools.mjs turn <video> [--how reverse|bounce|loop] [--times 3] [--mute 1] [--out file.mp4]           backwards, there and back, or repeated
+//   node tools.mjs sound <video> [--from 0] [--to 5] [--out file.mp3|.m4a|.wav]                               a video's sound on its own
 //
 // The same tools for a person: https://haryai.com/en/free-tools
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 
-import { BOARD_RATIOS, BY_CHARACTER, LOOK, MAX_SHOTS, PACE, PALETTE_LINE, SAFE_H, SAFE_W, ZONES, boardHash, clips, count, covered, cropBox, cuts, evenness, insideBox, nameOf, palette, samePicture, spans } from "./free-tools.mjs";
+import { BOARD_RATIOS, BY_CHARACTER, COPY, LOOK, MAX_SHOTS, PACE, PALETTE_LINE, SAFE_H, SAFE_W, SIDE, ZONES, bestMatch, boardHash, clips, count, covered, cropBox, cuts, evenness, insideBox, look, moments, nameOf, palette, readMeta, samePicture, spans } from "./free-tools.mjs";
 
 const PAGES = ["en", "zh", "zh-hk", "ja", "ko", "es", "pt-br"];
 const MAX_FRAMES = 200;
@@ -77,6 +83,16 @@ function frameOf(file) {
   return b > a ? b - a : 0;
 }
 const X264 = ["-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
+const hasSound = (file) => !!execFileSync("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=index", "-of", "csv=p=0", file], { encoding: "utf8" }).trim();
+/** --from and --to of a video, as ffmpeg takes them before -i. */
+function part(seconds, longest = seconds) {
+  const from = o.from === undefined ? 0 : Number(o.from);
+  const to = o.to === undefined ? Math.min(seconds, from + longest) : Number(o.to);
+  if (!(from >= 0 && to > from && to <= seconds + 0.05)) die(`--from and --to: within the video's ${seconds.toFixed(1)} s`);
+  return { from, to, args: ["-ss", String(from), "-t", String(to - from)] };
+}
+/** The moments that stand for a video: the first frame, some early ones, the last. */
+const sampled = (seconds, every) => moments(seconds, { count: Math.round(number("early", 5)), within: number("within", 3), every: number("every", every) }).slice(0, 40);
 const need = () => (!src ? die("Which file? See the top of tools.mjs.") : existsSync(src) ? src : die(`No file ${src}`));
 const input = () => (src === "-" ? readFileSync(0, "utf8") : readFileSync(need(), "utf8"));
 const folder = () => { const dir = o.out || "."; mkdirSync(dir, { recursive: true }); return dir; };
@@ -193,4 +209,72 @@ if (cmd === "frames") {
   ff([...pos.flatMap((f) => ["-i", f]), "-filter_complex", `${parts.join(";")};${all.map((_, i) => `[v${i}]${sound ? `[a${i}]` : ""}`).join("")}concat=n=${all.length}:v=1:a=${sound ? 1 : 0}[v]${sound ? "[a]" : ""}`, "-map", "[v]", ...(sound ? ["-map", "[a]", "-c:a", "aac", "-b:a", "192k"] : []), ...X264, file]);
   console.log(`${file}  ${w}x${h}, ${probe(file).seconds.toFixed(1)} s`);
   again.forEach((x, i) => { if (x) console.log(`${basename(pos[i])} starts on the last frame of ${basename(pos[i - 1])}: that frame is shown once`); });
-} else die("Commands: frames, split, palette, time, board, fit, safe, join. See the top of this file.");
+} else if (cmd === "sheet") {
+  const v = probe(need());
+  if (v.still) die("sheet is for a video");
+  const at = sampled(v.pictures, 2);
+  const cols = Math.min(at.length, v.width < v.height ? 7 : 4);
+  const file = o.out || `${stem()}-frames.png`;
+  ff([...at.flatMap((t) => ["-ss", t.toFixed(3), "-i", src]), "-filter_complex", `${at.map((_, i) => `[${i}:v:0]trim=end_frame=1,setpts=0,scale=${v.width < v.height ? 240 : 400}:-2,setsar=1,format=rgb24[f${i}]`).join(";")};${at.map((_, i) => `[f${i}]`).join("")}concat=n=${at.length},tile=${cols}x${Math.ceil(at.length / cols)}:padding=6:color=white`, "-frames:v", "1", "-update", "1", file]);
+  console.log(`${file}  read left to right, row by row: ${at.map((t) => `${t.toFixed(1)} s`).join(", ")}`);
+  console.log(`${v.width}x${v.height}, ${v.pictures.toFixed(1)} s, ${hasSound(src) ? "with sound" : "NO sound"}`);
+} else if (cmd === "twin") {
+  need();
+  const [a, b] = pos;
+  if (!b || !existsSync(b)) die("Two videos: the original, then the new version.");
+  const small = ["-pix_fmt", "rgba", "-f", "rawvideo", "-"];
+  const length = probe(a).pictures;
+  const gap = Math.max(0.25, length / 160);
+  const raw = ff(["-i", a, "-an", "-vf", `fps=${1 / gap}:round=up,scale=${SIDE}:${SIDE}:flags=area`, ...small]);
+  const size = SIDE * SIDE * 4;
+  const known = Array.from({ length: raw.length / size }, (_, i) => look(raw.subarray(i * size, (i + 1) * size)));
+  let same = 0;
+  const at = sampled(probe(b).pictures, 2);
+  for (const t of at) {
+    const l = look(ff(["-ss", t.toFixed(3), "-i", b, "-frames:v", "1", "-vf", `scale=${SIDE}:${SIDE}:flags=area`, ...small]));
+    const m = bestMatch(l, known);
+    if (m.score >= COPY) same++;
+    console.log(`${t.toFixed(1)} s  ${l.flat ? "plain frame, says nothing" : m.score >= COPY ? `in the original at ${(m.at * gap).toFixed(1)} s, ${Math.round(m.score * 100)}% alike` : "new"}`);
+  }
+  console.log(`${same} of ${at.length} frames are in the original. Pictures only: the sound isn't compared, and no platform publishes how it compares videos.`);
+} else if (cmd === "meta") {
+  const m = await readMeta(new Uint8Array(readFileSync(need())));
+  if (!m) die("Can't read this type of file: JPG, PNG, WebP, MP4 or MOV");
+  if (!m.items.length) console.log("Nothing personal is written in this file.");
+  for (const i of m.items) console.log(`${i.key}  ${i.name}: ${i.value.length > 300 ? `${i.value.slice(0, 300)}... (${i.value.length} characters)` : i.value}`);
+  if (m.marks.length) console.log(`Stays: ${m.marks.join(", ")}. It marks the file as made with AI; this tool doesn't remove that.`);
+  if (o.out) {
+    if (existsSync(o.out)) die(`${o.out} is already there`);
+    writeFileSync(o.out, m.clean);
+    console.log(`${o.out}  saved without them, picture and sound unchanged`);
+  }
+} else if (cmd === "gif") {
+  const v = probe(need());
+  const p = part(v.pictures, 5);
+  const width = Math.min(v.width, Math.round(number("width", 480)));
+  const file = o.out || `${stem()}.gif`;
+  ff([...p.args, "-i", src, "-an", "-filter_complex", `fps=${number("fps", 12)},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`, "-loop", "0", file]);
+  console.log(`${file}  ${width} px wide, ${(p.to - p.from).toFixed(1)} s, ${(readFileSync(file).length / 1e6).toFixed(1)} MB`);
+} else if (cmd === "turn") {
+  const v = probe(need());
+  const how = o.how || "reverse";
+  if (!["reverse", "bounce", "loop"].includes(how)) die("--how is reverse, bounce or loop");
+  if (how !== "loop" && v.pictures > 60) die("Playing backwards keeps every frame in memory: cut the video to a minute or less first");
+  const times = Math.min(20, Math.round(number("times", how === "loop" ? 3 : 1)));
+  const sound = !o.mute && hasSound(src);
+  const file = o.out || `${stem()}-${how}.mp4`;
+  if (file === src) die("--out is the video itself");
+  const [vb, ab] = ["split[v1][v2];[v2]reverse[vr];[v1][vr]concat=n=2:v=1:a=0", "asplit[a1][a2];[a2]areverse[ar];[a1][ar]concat=n=2:v=0:a=1"];
+  const filter = how === "reverse" ? ["reverse", "areverse"] : how === "bounce" ? [vb, ab] : ["null", "anull"];
+  ff([...(how === "loop" ? ["-stream_loop", String(times - 1)] : []), "-i", src, "-filter_complex", `[0:v:0]${filter[0]}[v]${sound ? `;[0:a:0]${filter[1]}[a]` : ""}`, "-map", "[v]", ...(sound ? ["-map", "[a]", "-c:a", "aac", "-b:a", "192k"] : []), ...X264, file]);
+  if (how === "bounce" && times > 1) console.log(`Once there and back. For ${times} times: turn ${file} --how loop --times ${times}`);
+  console.log(`${file}  ${probe(file).seconds.toFixed(1)} s${sound ? "" : ", no sound"}`);
+} else if (cmd === "sound") {
+  const { seconds } = probe(need());
+  if (!hasSound(src)) die("This video has no sound");
+  const p = part(seconds);
+  const file = o.out || `${stem()}.mp3`;
+  const codec = { ".mp3": ["-c:a", "libmp3lame", "-q:a", "2"], ".m4a": ["-c:a", "aac", "-b:a", "192k"], ".wav": ["-c:a", "pcm_s16le"] }[extname(file).toLowerCase()] ?? die("--out ends in .mp3, .m4a or .wav");
+  ff([...p.args, "-i", src, "-vn", ...codec, file]);
+  console.log(`${file}  ${(p.to - p.from).toFixed(1)} s`);
+} else die("Commands: frames, split, palette, time, board, fit, safe, join, sheet, twin, meta, gif, turn, sound. See the top of this file.");

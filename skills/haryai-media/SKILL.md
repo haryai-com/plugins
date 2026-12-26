@@ -75,7 +75,7 @@ For project assets read `references/assets.md` first; for video, `references/vid
 
 ## Free tools around the job
 
-`scripts/tools.mjs` runs on this computer, needs no key and spends nothing. Use it before paying for something it can settle (all but `time` and `board` need ffmpeg):
+`scripts/tools.mjs` runs on this computer, needs no key and spends nothing. Use it before paying for something it can settle (all but `time`, `board` and `meta` need ffmpeg):
 
 ```sh
 node <this skill>/scripts/tools.mjs time script.txt --lang en --clip 10      # seconds a voiceover or dialogue takes, split at sentence ends into clips
@@ -86,11 +86,18 @@ node <this skill>/scripts/tools.mjs palette still.jpg --colors 5             # m
 node <this skill>/scripts/tools.mjs fit pic.jpg --to 1080x1920 --how blur    # a picture or video in another shape: crop (--keep 0.3,0.5), bars or blur
 node <this skill>/scripts/tools.mjs safe clip.mp4 --app tiktok --at 2.5      # a vertical frame with what the app's buttons and captions cover painted orange
 node <this skill>/scripts/tools.mjs join 1.mp4 2.mp4 3.mp4 --out film.mp4    # clips into one MP4; a frame repeated at a join is shown once
+node <this skill>/scripts/tools.mjs sheet ad.mp4                             # opening frames and a few later ones in one picture: look at it to check a hook or say what a video is about
+node <this skill>/scripts/tools.mjs twin original.mp4 version.mp4            # which frames of a new version are still in the original
+node <this skill>/scripts/tools.mjs meta photo.jpg [--out clean.jpg]         # place, device, prompt and workflow written in a file; --out saves a copy without them (marks that say AI made it stay)
+node <this skill>/scripts/tools.mjs gif clip.mp4 --from 0 --to 5 --width 480 # part of a video as a GIF
+node <this skill>/scripts/tools.mjs turn clip.mp4 --how bounce               # backwards (reverse), there and back (bounce), or repeated (loop --times 3)
+node <this skill>/scripts/tools.mjs sound clip.mp4 --out clip.mp3            # a video's sound on its own: mp3, m4a or wav
 ```
 
 - Lines to be spoken in a clip: run `time` before choosing its length. Never estimate the seconds yourself. Pauses and acting take longer, so leave a second or two.
 - `shots.json` is `{"project", "ratio": "16:9", "shots": [{"framing", "action", "seconds"}]}`. What the user changes on that page stays in their browser: ask them to paste the list back ("Copy the shot list" on the page).
 - A first frame has to have the video's shape: `fit` it before paying for the video. For TikTok, Reels or Shorts, run `safe` on a frame and look at the picture it saves before calling the video done.
+- Several versions of one ad: a new opening changes more than a crop, a border, a mirror or a filter, which `twin` still recognises. Use it on the user's own videos.
 - Words for shot sizes, angles and camera moves, each with a picture for the user: https://haryai.com/en/camera-angles.
 
 ## 6. Finish and remember
