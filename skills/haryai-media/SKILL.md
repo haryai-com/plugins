@@ -83,10 +83,15 @@ node <this skill>/scripts/tools.mjs board shots.json --lang en               # a
 node <this skill>/scripts/tools.mjs split grid.png --grid 3x3 --out panels   # one grid image into separate first frames, cut at the gaps
 node <this skill>/scripts/tools.mjs frames clip.mp4 [--at 2.5] [--every 1]   # the first and last frame of any video, or the ones asked for
 node <this skill>/scripts/tools.mjs palette still.jpg --colors 5             # main colours with hex codes, and a line to repeat in every shot's prompt
+node <this skill>/scripts/tools.mjs fit pic.jpg --to 1080x1920 --how blur    # a picture or video in another shape: crop (--keep 0.3,0.5), bars or blur
+node <this skill>/scripts/tools.mjs safe clip.mp4 --app tiktok --at 2.5      # a vertical frame with what the app's buttons and captions cover painted orange
+node <this skill>/scripts/tools.mjs join 1.mp4 2.mp4 3.mp4 --out film.mp4    # clips into one MP4; a frame repeated at a join is shown once
 ```
 
 - Lines to be spoken in a clip: run `time` before choosing its length. Never estimate the seconds yourself. Pauses and acting take longer, so leave a second or two.
 - `shots.json` is `{"project", "ratio": "16:9", "shots": [{"framing", "action", "seconds"}]}`. What the user changes on that page stays in their browser: ask them to paste the list back ("Copy the shot list" on the page).
+- A first frame has to have the video's shape: `fit` it before paying for the video. For TikTok, Reels or Shorts, run `safe` on a frame and look at the picture it saves before calling the video done.
+- Words for shot sizes, angles and camera moves, each with a picture for the user: https://haryai.com/en/camera-angles.
 
 ## 6. Finish and remember
 

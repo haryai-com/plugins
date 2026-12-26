@@ -199,4 +199,97 @@ export function readBoard(hash        )               {
   }
 }
 
+/** Aspect ratios: sizes, names and how a picture goes into another shape. */
+
+/** The shapes video models and social apps take, plus the cinema one. */
+export const SHAPES                     = [[16, 9], [9, 16], [1, 1], [4, 3], [3, 4], [4, 5], [21, 9], [2.39, 1]];
+export const shapeName = ([a, b]                  ) => `${a}:${b}`;
+
+/** Video sizes are even numbers: most encoders refuse an odd one. */
+export const even = (n        ) => Math.max(2, Math.round(n / 2) * 2);
+
+/** The usual sizes of a shape, by its shorter side (1080 is what "1080p" means). */
+export const sizes = (a        , b        ) => [2160, 1440, 1080, 720, 480].map((s) => (a >= b ? [even((s * a) / b), s] : [s, even((s * b) / a)])                    );
+
+/** 1920 × 1080 → 16:9 */
+export function reduce(w        , h        )                   {
+  let [x, y] = [Math.round(w), Math.round(h)];
+  while (y) [x, y] = [y, x % y];
+  return [Math.round(w) / x, Math.round(h) / x];
+}
+
+/** The named shape closest to a size, and how far off it is (0.02 = 2%). */
+export function nearest(w        , h        )                                           {
+  const off = ([a, b]                  ) => Math.abs(Math.log(w / h / (a / b)));
+  const shape = [...SHAPES].sort((p, q) => off(p) - off(q))[0];
+  return { shape, off: Math.expm1(off(shape)) };
+}
+
+/** The largest part of a picture with the shape w:h. px and py (0 to 1) say which part. */
+export function cropBox(sw        , sh        , w        , h        , px = 0.5, py = 0.5)      {
+  const k = Math.min(sw / w, sh / h);
+  const [cw, ch] = [Math.min(sw, Math.round(w * k)), Math.min(sh, Math.round(h * k))];
+  return { x: Math.round((sw - cw) * px), y: Math.round((sh - ch) * py), w: cw, h: ch };
+}
+/** Where the whole picture goes in a frame of w × h, centred. */
+export function insideBox(sw        , sh        , w        , h        )      {
+  const k = Math.min(w / sw, h / sh);
+  const [iw, ih] = [Math.min(w, Math.round(sw * k)), Math.min(h, Math.round(sh * k))];
+  return { x: Math.round((w - iw) / 2), y: Math.round((h - ih) / 2), w: iw, h: ih };
+}
+
+/** Where apps cover a vertical video, in pixels of 1080 × 1920. All four are the
+ *  platforms' own numbers for ads, the strictest case: an ordinary post has
+ *  fewer buttons over it. Read 2026-12-26:
+ *  - TikTok: the In-Feed template on ads.tiktok.com/help/article/tiktok-auction-in-feed-ads
+ *    (720 × 1280 there: 160 top, 440 bottom, 80 sides; 200 on the right in the bottom 720).
+ *  - Instagram and Facebook Reels: facebook.com/business/ads-guide/update/video/instagram-reels
+ *    ("at least 14% of the top, 35% of the bottom, and 6% on each side").
+ *  - YouTube Shorts: services.google.com/fh/files/misc/youtubesafezoneoverlay_vertical_final.png */
+
+export const SAFE_W = 1080;
+export const SAFE_H = 1920;
+/** `corner`: below `from`, the right margin is wider (the column of buttons). */
+
+const ONE                                        = {
+  tiktok: { top: 240, bottom: 660, left: 120, right: 120, corner: { from: 840, right: 300 } },
+  reels: { top: 269, bottom: 672, left: 65, right: 65 },
+  shorts: { top: 288, bottom: 672, left: 48, right: 192 },
+};
+const each = Object.values(ONE);
+const most = (k                                     ) => Math.max(...each.map((z) => z[k]));
+export const ZONES                        = { ...ONE, all: { top: most("top"), bottom: most("bottom"), left: most("left"), right: most("right"), corner: ONE.tiktok.corner } };
+
+/** The safe area as corners, clockwise from the top left. */
+export function safeShape(z      )                     {
+  const [l, t, r, b] = [z.left, z.top, SAFE_W - z.right, SAFE_H - z.bottom];
+  if (!z.corner) return [[l, t], [r, t], [r, b], [l, b]];
+  const c = SAFE_W - z.corner.right;
+  return [[l, t], [r, t], [r, z.corner.from], [c, z.corner.from], [c, b], [l, b]];
+}
+
+/** What the app may cover, as boxes that don't overlap: x, y, width, height. */
+export function covered(z      )                                     {
+  const mid = SAFE_H - z.top - z.bottom;
+  return [
+    [0, 0, SAFE_W, z.top],
+    [0, SAFE_H - z.bottom, SAFE_W, z.bottom],
+    [0, z.top, z.left, mid],
+    [SAFE_W - z.right, z.top, z.right, mid],
+    ...(z.corner ? [[SAFE_W - z.corner.right, z.corner.from, z.corner.right - z.right, SAFE_H - z.bottom - z.corner.from]                                    ] : []),
+  ];
+}
+
+/** A picture this small is compared, not looked at. */
+export const LOOK                   = [32, 18];
+
+/** Whether two pictures, both LOOK in size with the same channels, are the
+ *  same one: a clip made from another's last frame starts on it again, a
+ *  little changed by the model and the encoder. */
+export function samePicture(p                   , q                   , channels        )          {
+  let sum = 0;
+  for (let i = 0; i < p.length; i++) if (i % channels < 3) sum += Math.abs(p[i] - q[i]);
+  return sum / ((p.length / channels) * 3) < 6;
+}
+
 export const PALETTE_LINE = "Color palette: {colors}. Keep to these colors throughout.";
