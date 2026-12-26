@@ -12,7 +12,7 @@ Check it:
 - One side of the action: every camera stays on the same side of the line of action (the 180-degree rule), so nobody seems to swap direction between cuts.
 - The first panel picks up from where the last clip ended; the last panel ends on a clean state for the next one.
 
-A chat model writes a good first draft of the list from the script; the user should see it before any image is made.
+A chat model writes a good first draft of the list from the script; the user should see it before any image is made: `scripts/tools.mjs board` gives a link where they read it as a storyboard, with the total seconds, and edit it.
 
 ## 2. Draw it rough, on purpose
 

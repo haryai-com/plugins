@@ -13,6 +13,7 @@ It has two skills: `haryai-media` for images, video and audio, and `haryai-model
 - **Character sheets (人设图).** One photo or description made into the four-panel sheet short-drama makers give Seedance (face front, profile, body, back), checked panel by panel, then cited in each shot's prompt so the cast stays the same. How it works: [haryai.com/en/ai-character-sheet](https://haryai.com/en/ai-character-sheet); the whole short-drama method, chapter by chapter: [ai-short-drama-workflow](https://github.com/haryai-com/ai-short-drama-workflow).
 - **Product photos (商品图).** From your photo of what you sell: a white-background main image made pure white and cropped to the shop's rules (Amazon, Google, 淘宝, 京东, 拼多多), and lifestyle scenes, each checked against the photo and marked as AI-made. How it works and a three-model test: [haryai.com/en/ai-product-photo](https://haryai.com/en/ai-product-photo).
 - **OpenDesign TV.** It sets HaryAI up in [OpenDesign TV](https://github.com/nexu-io/opendesign-tv)'s model settings (Seedance, image and chat models), and puts clips from models those settings can't run, such as Kling and HappyWan, on its canvas.
+- **Free tools.** With no key and nothing spent: the first and last frame of a video, a grid image cut into panels, the colour palette of a still, how long a script takes to say, and a shot list opened as a storyboard you can edit. In the browser: [haryai.com/free-tools](https://haryai.com/en/free-tools?utm_source=github&utm_medium=readme&utm_campaign=plugins).
 - **Cheaper text work.** It quotes and runs large batches (translating, summarising, tagging many files) on a cheaper chat model.
 - **Code that calls a model.** It writes code against HaryAI's OpenAI- and Anthropic-compatible API.
 - **Your habits.** It notes what you pick and reject, and how much it may spend without asking, in `~/.haryai` on your computer, and follows that next time. `haryai.mjs notes --clear` forgets it.
@@ -55,7 +56,7 @@ Any other agent that loads skills: copy the two folders in `skills/` to where it
 
 Then give it your key. You can get one on your [HaryAI account page](https://haryai.com/en/dashboard?utm_source=github&utm_medium=readme&utm_campaign=plugins), which also has a prompt that installs the plugin and stores the key for your agent; a verified new account comes with a small balance to try it. The skills read the key from the environment variable `HARYAI_KEY`, or else from the file `~/.haryai/key`. Desktop apps don't read your shell profile, so keep it where your agent keeps settings (Codex: `[shell_environment_policy.set]` in `~/.codex/config.toml`; Claude Code: `env` in `~/.claude/settings.json`) or in that file.
 
-It needs Node 18 or later and has no other dependencies. To resize images it uses `sips` (macOS), ImageMagick or ffmpeg, whichever is installed.
+It needs Node 18 or later and has no other dependencies. To resize images it uses `sips` (macOS), ImageMagick or ffmpeg, whichever is installed. The free tools for videos and images need ffmpeg.
 
 ## Use
 

@@ -30,7 +30,7 @@ Lengths run from the catalog's minimum to its maximum seconds. Phones: `--ratio 
 To make clip 2 start where clip 1 ends, make clip 1 with `--last-frame`: the script saves its last frame next to the mp4 (`<task>-last.png`). Make clip 2 with `--first <that file>`. For a clip made without it:
 
 ```sh
-ffmpeg -sseof -0.1 -i clip1.mp4 -frames:v 1 -update 1 clip1-last.png
+node <this skill>/scripts/tools.mjs frames clip1.mp4      # clip1-last-frame.png, the very last frame
 ```
 
 A first frame fixes the opening picture exactly but can't carry the character sheet, so a face that turns or comes closer drifts (tested: a runner who stops and looks back came out younger by the end). References keep the cast without fixing the composition. Chain with frames when the cut must be seamless and the face isn't the point; use the character sheets when the face turns to camera or the next shot is a new angle, and cut on the action.

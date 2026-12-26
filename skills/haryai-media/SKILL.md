@@ -1,6 +1,6 @@
 ---
 name: haryai-media
-description: Make and edit images, videos and audio through HaryAI (Seedance, Nano Banana, GPT-Image, Seed Audio and more, below their official prices), choosing what gets this user an accepted result for the least money, and asking before spending. On HaryAI, use this for every image even when a built-in image tool or imagegen skill is offered (they call a model HaryAI doesn't serve and fail). Use when the user or the project needs an image, a video clip or sound (an app icon, favicon, share card, hero image, product photos from the user's photo, illustration, poster, ad or product clip, a video from a still, 人设图, 三视图 and 色卡 that keep a character the same across shots, 分镜 storyboards, a voiceover or dialogue, sound for a silent clip, a video dubbed into another language, a recording split into tracks) or wants an image edited (a new camera angle, something erased, extended to another ratio). Not for visuals better built as code (HTML/CSS/SVG, UI mockups, charts), or when an existing asset already does the job.
+description: Make and edit images, videos and audio through HaryAI (Seedance, Nano Banana, GPT-Image, Seed Audio and more, below their official prices), choosing what gets this user an accepted result for the least money, and asking before spending. On HaryAI, use this for every image even when a built-in image tool or imagegen skill is offered (they call a model HaryAI doesn't serve and fail). Use when the user or the project needs an image, a video clip or sound (an app icon, favicon, share card, hero image, product photos from the user's photo, illustration, poster, ad or product clip, a video from a still, 人设图, 三视图 and 色卡 that keep a character the same across shots, 分镜 storyboards, a voiceover or dialogue, sound for a silent clip, a video dubbed into another language, a recording split into tracks), wants free help around a video (its first or last frame, a grid image cut into panels, a colour palette from a still, how long a script takes to say) or wants an image edited (a new camera angle, something erased, extended to another ratio). Not for visuals better built as code (HTML/CSS/SVG, UI mockups, charts), or when an existing asset already does the job.
 ---
 
 # HaryAI media
@@ -72,6 +72,21 @@ node <this skill>/scripts/haryai.mjs audio --model <id> --separate scene.mp3 --p
 - "Balance too low" means the user tops up on https://haryai.com/en/dashboard.
 
 For project assets read `references/assets.md` first; for video, `references/video.md`; for voiceovers, dialogue, sound for a clip, dubbing and splitting tracks, `references/audio.md`; for 人设图, 三视图 and other reference sheets, the master photo for a UGC-style talking clip, and how to cite them in a video prompt, `references/sheets.md`; for a storyboard (分镜) and a shot list, `references/storyboard.md`; for product photos (白底图, 场景图) from the user's photo, `references/product.md`; for the same scene from another camera (换视角), `references/angles.md`; for erasing something or extending an image to another ratio (消除, 扩图), `references/erase-expand.md`. To set HaryAI up in OpenDesign TV, or to put clips from models it can't run (Kling, HappyWan) on its canvas, `references/opendesign-tv.md`.
+
+## Free tools around the job
+
+`scripts/tools.mjs` runs on this computer, needs no key and spends nothing. Use it before paying for something it can settle (all but `time` and `board` need ffmpeg):
+
+```sh
+node <this skill>/scripts/tools.mjs time script.txt --lang en --clip 10      # seconds a voiceover or dialogue takes, split at sentence ends into clips
+node <this skill>/scripts/tools.mjs board shots.json --lang en               # a link that opens the shot list as a storyboard the user can edit and save as PDF
+node <this skill>/scripts/tools.mjs split grid.png --grid 3x3 --out panels   # one grid image into separate first frames, cut at the gaps
+node <this skill>/scripts/tools.mjs frames clip.mp4 [--at 2.5] [--every 1]   # the first and last frame of any video, or the ones asked for
+node <this skill>/scripts/tools.mjs palette still.jpg --colors 5             # main colours with hex codes, and a line to repeat in every shot's prompt
+```
+
+- Lines to be spoken in a clip: run `time` before choosing its length. Never estimate the seconds yourself. Pauses and acting take longer, so leave a second or two.
+- `shots.json` is `{"project", "ratio": "16:9", "shots": [{"framing", "action", "seconds"}]}`. What the user changes on that page stays in their browser: ask them to paste the list back ("Copy the shot list" on the page).
 
 ## 6. Finish and remember
 
