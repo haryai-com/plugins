@@ -31,19 +31,64 @@
 // the agent was told to remember about this user's choices; history.jsonl
 // gets a line for every image or video made. Both stay on this computer.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { connect } from "node:net";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { fileURLToPath } from "node:url";
 
 const VERSION = "0.13.0";
 const CATALOG_URL = process.env.HARYAI_CATALOG_URL || "https://haryai.com/models.json";
 const CLIENT = `haryai-skill/${VERSION}`;
+
+// ---- proxy ------------------------------------------------------------------
+
+/** The proxy the computer's own settings name (Clash, V2Ray and the like set
+ *  it), when something answers there; one left behind by an app that quit is
+ *  ignored. */
+async function systemProxy() {
+  let host, port;
+  try {
+    const read = (cmd, args) => execFileSync(cmd, args, { stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).toString();
+    if (process.platform === "darwin") {
+      const t = read("scutil", ["--proxy"]);
+      const v = (k) => t.match(new RegExp(`\\b${k} : (\\S+)`))?.[1];
+      if (v("HTTPSEnable") === "1") [host, port] = [v("HTTPSProxy"), v("HTTPSPort")];
+    } else if (process.platform === "win32") {
+      const t = read("reg", ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"]);
+      const server = /ProxyEnable\s+REG_DWORD\s+0x1\b/.test(t) && t.match(/ProxyServer\s+REG_SZ\s+(\S+)/)?.[1];
+      // "host:port", or one per protocol: "http=host:port;https=host:port".
+      const one = server && (server.includes("=") ? server.match(/https=([^;]+)/)?.[1] : server);
+      if (one) [, host, port] = one.match(/^(?:http:\/\/)?([^:/]+):(\d+)/) || [];
+    }
+  } catch { /* no such setting */ }
+  if (!host || !port) return;
+  const up = await new Promise((done) => {
+    const c = connect({ host, port: Number(port), timeout: 1000 }, () => { c.destroy(); done(true); });
+    c.on("error", () => done(false)).on("timeout", () => { c.destroy(); done(false); });
+  });
+  return up ? `http://${host}:${port}` : undefined;
+}
+
+// Node reaches the internet directly unless NODE_USE_ENV_PROXY is set when it
+// starts, whatever the environment or the system says: start again with it.
+// (Node before 22.21 or 24.5 doesn't know it, and still goes directly.)
+if (process.env.NODE_USE_ENV_PROXY === undefined) {
+  const named = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const proxy = named || (await systemProxy());
+  if (proxy) {
+    const r = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), ...process.argv.slice(2)], {
+      stdio: "inherit", env: { ...process.env, ...(named ? {} : { HTTPS_PROXY: proxy }), NODE_USE_ENV_PROXY: "1" },
+    });
+    process.exit(r.status ?? 1);
+  }
+}
 
 // ---- arguments ------------------------------------------------------------
 
