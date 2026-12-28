@@ -510,6 +510,7 @@ async function video(cat) {
     }
   }
   console.log(`saved ${file}`);
+  console.log(`link, for 24 hours: ${task.content.video_url}`);
   const files = [file];
   if (task.content.last_frame_url) {
     const last = join(dir, `${id}-last.png`);

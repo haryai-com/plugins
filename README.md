@@ -13,6 +13,7 @@ It has two skills: `haryai-media` for images, video and audio, and `haryai-model
 - **Character sheets (人设图).** One photo or description made into the four-panel sheet short-drama makers give Seedance (face front, profile, body, back), checked panel by panel, then cited in each shot's prompt so the cast stays the same. How it works: [haryai.com/en/ai-character-sheet](https://haryai.com/en/ai-character-sheet); the whole short-drama method, chapter by chapter: [ai-short-drama-workflow](https://github.com/haryai-com/ai-short-drama-workflow).
 - **Product photos (商品图).** From your photo of what you sell: a white-background main image made pure white and cropped to the shop's rules (Amazon, Google, 淘宝, 京东, 拼多多), and lifestyle scenes, each checked against the photo and marked as AI-made. How it works and a three-model test: [haryai.com/en/ai-product-photo](https://haryai.com/en/ai-product-photo).
 - **OpenDesign TV.** It sets HaryAI up in [OpenDesign TV](https://github.com/nexu-io/opendesign-tv)'s model settings (Seedance, image and chat models), and puts clips from models those settings can't run, such as Kling and HappyWan, on its canvas.
+- **Ads on Meta and TikTok.** It takes a finished video to your ad account: Meta through Meta's own Ads CLI, TikTok through TikTok's own MCP server, asking before each step and leaving new ads paused. Step by step: [haryai.com/en/claude-meta-ads](https://haryai.com/en/claude-meta-ads).
 - **Free tools.** With no key and nothing spent: the first and last frame of a video, a grid image cut into panels, the colour palette of a still, how long a script takes to say, a shot list opened as a storyboard you can edit, a picture or video in another shape, what TikTok, Reels and Shorts cover on a vertical frame, clips joined into one MP4, a video's opening frames in one picture, two videos compared frame by frame, the metadata of a file shown and removed, GIFs, reversed and looped clips, and a video's sound as MP3. In the browser: [haryai.com/free-tools](https://haryai.com/en/free-tools?utm_source=github&utm_medium=readme&utm_campaign=plugins).
 - **Cheaper text work.** It quotes and runs large batches (translating, summarising, tagging many files) on a cheaper chat model.
 - **Code that calls a model.** It writes code against HaryAI's OpenAI- and Anthropic-compatible API.
@@ -98,6 +99,7 @@ skills/haryai-media/references/assets.md     sizes, kinds of model, where files 
 skills/haryai-media/references/video.md      ways to spend less, prompts, chaining clips
 skills/haryai-media/references/audio.md      the five audio jobs, prompts, voices, dubbing
 skills/haryai-media/references/opendesign-tv.md  HaryAI in OpenDesign TV's settings, clips onto its canvas
+skills/haryai-media/references/ads.md        a finished video into Meta or TikTok ads
 skills/haryai-models/SKILL.md                text work on cheaper chat models, code that calls them
 dev/mock-gateway.mjs                   fake gateway for testing
 ```
